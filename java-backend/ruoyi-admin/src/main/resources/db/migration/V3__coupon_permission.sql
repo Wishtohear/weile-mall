@@ -1,16 +1,23 @@
 -- ============================================================
--- V20261214_01__coupon_permission.sql
+-- V3__coupon_permission.sql
 -- ------------------------------------------------------------
 -- 目的：
 --   补齐用户领券记录（act/memberCoupon）相关的按钮权限码。
 --   背景：MemberCouponController 原本无 @PreAuthorize（接口裸奔），
---   本次改造补上注解后，需要在 sys_menu 补齐对应权限码，
---   否则即使 root 角色也会因 hasPermi 失败而 403。
+--   改造后补上了注解，需要在 sys_menu 补齐对应权限码，
+--   否则连超管角色（role_id=1）也会因 hasPermi 失败而 403。
 --
--- 影响表：sys_menu
--- 可重复执行：是（先按 perms 删除再插入）
+-- 影响表：sys_menu、sys_role_menu
+-- 可重复执行：是
+--   - 按 perms 精确删除后再插入（perms 无唯一索引，只能先删后插）
+--   - 授权语句带 NOT EXISTS 判断
+-- 说明：
+--   DELETE 均带精确 WHERE 条件，不是全表删除，符合 AGENTS.md §6.3 规则 3。
 -- 回滚方式：
---   DELETE FROM sys_menu WHERE perms IN
+--   DELETE FROM `sys_role_menu` WHERE `menu_id` IN
+--     (SELECT `menu_id` FROM `sys_menu` WHERE `perms` IN
+--      ('act:memberCoupon:add','act:memberCoupon:edit','act:memberCoupon:remove'));
+--   DELETE FROM `sys_menu` WHERE `perms` IN
 --     ('act:memberCoupon:add','act:memberCoupon:edit','act:memberCoupon:remove');
 -- ============================================================
 

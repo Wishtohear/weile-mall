@@ -13,22 +13,38 @@ spring:
         driverClassName: com.mysql.cj.jdbc.Driver
         druid:
             # 主库数据源
+            # 开发库：192.168.31.7 / weile-mall（开发环境允许明文密码，见 AGENTS.md）
             master:
-                url: jdbc:mysql://localhost:3306/ry?useUnicode=true&characterEncoding=utf8&zeroDateTimeBehavior=convertToNull&useSSL=true&serverTimezone=GMT%2B8&rewriteBatchedStatements=true
-                username: root
-                password: password
+                url: jdbc:mysql://192.168.31.7:3306/weile-mall?useUnicode=true&characterEncoding=utf8&zeroDateTimeBehavior=convertToNull&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=Asia/Shanghai&rewriteBatchedStatements=true
+                username: weile-mall
+                password: 请填写开发库密码
             # 从库数据源（默认关闭）
             slave:
                 enabled: false
                 url:
                 username:
                 password:
+
+    # ---------------- Flyway 数据库版本迁移 ----------------
+    # 说明见 AGENTS.md「数据库与 Flyway 规范」
+    flyway:
+        enabled: true
+        locations: classpath:db/migration
+        baseline-on-migrate: true
+        baseline-version: 0
+        encoding: UTF-8
+        validate-on-migrate: true
+        out-of-order: false
+        clean-disabled: true
+        table: flyway_schema_history
+        skip-executing-migrations: false
     # redis 配置
+    # 开发环境共用 192.168.31.7，必须使用 db 4 与其它项目隔离
     redis:
-        host: localhost
+        host: 192.168.31.7
         port: 6379
-        database: 0
-        password:
+        database: 4
+        password: 请填写开发库 Redis 密码
 
 ruoyi:
     # 本地上传根目录（Windows 示例；Linux 用 /home/ruoyi/uploadPath）

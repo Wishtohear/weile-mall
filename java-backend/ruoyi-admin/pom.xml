@@ -49,6 +49,14 @@
             <artifactId>ruoyi-mall</artifactId>
             <version>${ruoyi.version}</version>
         </dependency>
+
+        <!-- Flyway 数据库版本迁移（版本由 spring-boot-dependencies BOM 管理，
+             2.2.13.RELEASE 对应 Flyway 6.1.x，兼容 JDK8 与 MySQL 8） -->
+        <dependency>
+            <groupId>org.flywaydb</groupId>
+            <artifactId>flyway-core</artifactId>
+        </dependency>
+
         <dependency>
             <groupId>org.junit.vintage</groupId>
             <artifactId>junit-vintage-engine</artifactId>
