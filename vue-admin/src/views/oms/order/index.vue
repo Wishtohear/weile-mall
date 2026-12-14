@@ -44,12 +44,14 @@
               type="text"
               @click="handleWatch(scope.row)"
               style="margin-left: 10px"
+              v-hasPermi="['oms:order:query']"
             >查看
             </el-button>
             <el-button
               size="mini"
               type="text"
               @click="handleUpdate(scope.row)"
+              v-hasPermi="['oms:order:edit']"
             >修改
             </el-button>
           </div>
@@ -73,6 +75,7 @@
               size="mini"
               type="text"
               @click="handleSaveNote(scope.row)"
+              v-hasPermi="['oms:order:note:add']"
             >{{ scope.row.merchantNote ? '修改' : '添加平台备注' }}
             </el-button>
           </div>
@@ -170,6 +173,7 @@
               type="text"
               @click="handleDelivery(scope.row)"
               :disabled="scope.row.status !== 1 && scope.row.status !== 2 && scope.row.status !== 3"
+              v-hasPermi="['oms:order:delivery']"
             >发货
             </el-button>
           </div>

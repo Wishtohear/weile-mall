@@ -88,14 +88,14 @@
                        v-hasPermi="['oms:aftersale:log']">日志
             </el-button>
             <el-button size="mini" type="text" @click="approve(scope.row, 1)"
-                       v-if="scope.row.aftersaleStatus == 0" v-hasPermi="['manager:oms:aftersale:update']">同意
+                       v-if="scope.row.aftersaleStatus == 0" v-hasPermi="['oms:aftersale:edit']">同意
             </el-button>
             <el-button size="mini" type="text" @click="handleOpen(scope.row, 2)" class="red"
-                       v-if="scope.row.aftersaleStatus == 0" v-hasPermi="['manager:oms:aftersale:update']">拒绝
+                       v-if="scope.row.aftersaleStatus == 0" v-hasPermi="['oms:aftersale:edit']">拒绝
             </el-button>
             <el-button size="mini" type="text" @click="confirmReceive(scope.row, 3)"
                        v-if="scope.row.aftersaleStatus == 1 && scope.row.applyRefundType == 2"
-                       v-hasPermi="['manager:oms:aftersale:update']">确认收货
+                       v-hasPermi="['oms:aftersale:edit']">确认收货
             </el-button>
           </template>
         </el-table-column>
