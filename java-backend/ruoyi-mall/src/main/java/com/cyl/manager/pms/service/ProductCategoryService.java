@@ -120,7 +120,8 @@ public class ProductCategoryService {
         // 1）遍历剩余子节点，找出当前根的子节点
         for (ProductCategoryVO node : children) {
             // 2）如果子节点的父id等于根节点的id，那么就将这个节点加到根节点的children列表中
-            if (rootNode.getId() == node.getParentId()) {
+            //    注意：id 与 parentId 都是 Long 包装类型，必须用 equals，用 == 只有 -128~127 才碰巧成立
+            if (rootNode.getId() != null && rootNode.getId().equals(node.getParentId())) {
                 if (rootNode.getChildren() == null) {
                     rootNode.setChildren(new ArrayList<>());
                 }
@@ -217,6 +218,23 @@ public class ProductCategoryService {
         qw.eq("show_status", 1);
 //        qw.le("level", 2);
         return productCategoryMapper.selectList(qw);
+    }
+
+    /**
+     * 小程序分类页用：返回嵌套树结构。
+     *
+     * <p>现有 {@link #h5Categories()} 返回扁平列表，而小程序分类页期望树，
+     * 导致页面空白。此方法基于同一份数据构建树，只按 parent_id 归组，不额外查库。
+     *
+     * @return 顶级分类列表，每个节点带 children
+     */
+    public List<ProductCategoryVO> h5CategoryTree() {
+        QueryWrapper<ProductCategory> qw = new QueryWrapper<>();
+        qw.select("id", "parent_id", "name", "level", "sort", "icon");
+        qw.eq("show_status", 1);
+        qw.orderByAsc("sort");
+        List<ProductCategoryVO> all = convert.dos2vos(productCategoryMapper.selectList(qw));
+        return formatTree(all);
     }
 
     public List<ProductCategory> getBrotherAndChild(Long id, boolean withChild) {

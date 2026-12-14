@@ -1,6 +1,7 @@
 package com.cyl.h5.controller;
 
 import com.cyl.manager.pms.domain.entity.ProductCategory;
+import com.cyl.manager.pms.domain.vo.ProductCategoryVO;
 import com.cyl.manager.pms.service.ProductCategoryService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
@@ -20,6 +21,16 @@ public class CategoryController {
     @GetMapping("/all-categories")
     public ResponseEntity<List<ProductCategory>> allCategories() {
         return ResponseEntity.ok(categoryService.h5Categories());
+    }
+
+    /**
+     * 分类树（小程序分类页用）。
+     *
+     * <p>与 {@code /all-categories} 的区别：返回嵌套 children，而不是扁平列表。
+     */
+    @GetMapping("/tree")
+    public ResponseEntity<List<ProductCategoryVO>> tree() {
+        return ResponseEntity.ok(categoryService.h5CategoryTree());
     }
 
     @GetMapping("/category-by-id")

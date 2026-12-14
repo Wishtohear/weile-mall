@@ -11,7 +11,9 @@ import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.cyl.h5.domain.vo.ProductDetailVO;
 import com.cyl.manager.pms.convert.ProductConvert;
 import com.cyl.manager.pms.domain.entity.Sku;
+import com.cyl.manager.pms.domain.entity.ProductParam;
 import com.cyl.manager.pms.mapper.BrandMapper;
+import com.cyl.manager.pms.mapper.ProductParamMapper;
 import com.cyl.manager.pms.mapper.SkuMapper;
 import com.cyl.manager.pms.domain.vo.ProductVO;
 import com.github.pagehelper.PageHelper;
@@ -43,7 +45,11 @@ public class ProductService {
     @Autowired
     private BrandMapper brandMapper;
     @Autowired
+    private ProductParamMapper productParamMapper;
+    @Autowired
     private ProductConvert convert;
+    @Autowired
+    private com.ruoyi.common.storage.StorageRouter storageRouter;
 
     /**
      * 查询商品信息
@@ -87,13 +93,22 @@ public class ProductService {
         if (categoryId != null) {
             qw.eq("category_id", categoryId);
         }
+        Integer productType = query.getProductType();
+        if (productType != null) {
+            qw.eq("product_type", productType);
+        }
+        Long seriesId = query.getSeriesId();
+        if (seriesId != null) {
+            qw.eq("series_id", seriesId);
+        }
         Integer publishStatus = query.getPublishStatus();
         if (publishStatus != null) {
             qw.eq("publish_status", publishStatus);
         }
         String search = query.getSearch();
         if (StringUtils.isNoneEmpty(search)){
-            qw.like("name", "%".concat(query.getSearch().trim()).concat("%"));
+            String kw = search.trim();
+            qw.and(w -> w.like("name", kw).or().like("out_product_id", kw));
         }
         if (CollectionUtil.isNotEmpty(query.getExcludeProductIds())) {
             qw.notIn("id",query.getExcludeProductIds());
@@ -205,6 +220,13 @@ public class ProductService {
         if (d.getBrandId() != null) {
             res.setBrand(brandMapper.selectById(d.getBrandId()));
         }
+        LambdaQueryWrapper<ProductParam> paramQw = new LambdaQueryWrapper<>();
+        paramQw.eq(ProductParam::getProductId, id);
+        paramQw.orderByAsc(ProductParam::getSort);
+        res.setParams(productParamMapper.selectList(paramQw));
+        // 视频字段库里存 key，出参补完整地址（兼容历史完整 URL）
+        res.setVideoUrlFull(storageRouter.getUrl(d.getVideoUrl()));
+        res.setVideoCoverFull(storageRouter.getUrl(d.getVideoCover()));
         return res;
     }
 }

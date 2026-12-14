@@ -1,168 +1,166 @@
 <template>
   <view>
-    <s-layout :onShareAppMessage="shareInfo" navbar="goods">
-      <!-- 标题栏 -->
-      <detailNavbar />
-
+    <s-layout :onShareAppMessage="shareInfo" title="产品详情" :bgStyle="{ color: '#ffffff' }">
       <!-- 骨架屏 -->
-      <detailSkeleton v-if="state.skeletonLoading" />
-      <!-- 下架/售罄提醒 -->
+      <view v-if="state.skeletonLoading" class="detail-skeleton">
+        <view class="sk-block sk-swiper"></view>
+        <view class="sk-block sk-title"></view>
+        <view class="sk-block sk-cell"></view>
+      </view>
+
+      <!-- 不存在 / 下架 -->
       <s-empty
         v-else-if="state.goodsInfo === null"
         text="商品不存在或已下架"
         icon="/static/soldout-empty.png"
         showAction
         actionText="再逛逛"
-        actionUrl="/pages/goods/list"
+        actionUrl="/pages/product/index"
       />
+
       <block v-else>
-        <view class="detail-swiper-selector">
-          <!-- 商品轮播图  -->
-          <su-swiper
-            class="ss-m-b-14"
-            isPreview
-            :list="state.goodsSwiper"
-            dotStyle="tag"
-            imageMode="widthFix"
-            dotCur="bg-mask-40"
-            :seizeHeight="750"
-          />
+        <!-- 1. 主图 swiper（支持视频） -->
+        <su-swiper
+          v-if="state.goodsSwiper.length"
+          class="detail-swiper"
+          isPreview
+          :list="state.goodsSwiper"
+          dotStyle="default"
+          imageMode="aspectFill"
+          :autoplay="false"
+          :height="750"
+        />
 
-          <!-- 价格+标题 -->
-          <view class="title-card detail-card ss-p-y-40 ss-p-x-20">
-            <view class="ss-flex ss-row-between ss-col-center ss-m-b-26">
-              <view class="price-box ss-flex ss-col-bottom">
-                <view class="price-text ss-m-r-16">
-                  {{ state.selectedSkuPrice.price || state.goodsInfo.product.price }}
-                </view>
-                <!-- 原价 -->
-<!--                <view class="origin-price-text" v-if="state.goodsInfo.original_price > 0">-->
-<!--                  {{ state.selectedSkuPrice.original_price || state.goodsInfo.original_price }}-->
-<!--                </view>-->
-              </view>
-              <!-- 已售 -->
-<!--              <view class="sales-text">-->
-<!--                {{ formatSales(state.goodsInfo.sales_show_type, 10000) }}-->
-<!--              </view>-->
+        <!-- 2. 价格 + 标题卡 -->
+        <view class="detail-card detail-price-card">
+          <!-- 双价行 -->
+          <view class="price-row">
+            <view class="price-after">
+              <text class="price-label">优惠后：</text>
+              <text class="price-symbol">¥</text>
+              <text class="price-num">{{ formatAmount(product.price) }}</text>
+              <text class="price-unit">{{ unitText }}</text>
             </view>
-            <view class="discounts-box ss-flex ss-row-between ss-m-b-28">
-              <div class="tag-content">
-                <view class="tag-box ss-flex">
-                  <view
-                    class="tag ss-m-r-10"
-                    v-for="promos in state.goodsInfo.promos"
-                    :key="promos.id"
-                    @tap="onActivity"
-                  >
-                    {{ promos.title }}
-                  </view>
-                </view>
-              </div>
-
-<!--              <view-->
-<!--                class="get-coupon-box ss-flex ss-col-center ss-m-l-20"-->
-<!--                @tap="state.showModel = true"-->
-<!--                v-if="state.couponInfo.length"-->
-<!--              >-->
-<!--                <view class="discounts-title ss-m-r-8">领券</view>-->
-<!--                <text class="cicon-forward"></text>-->
-<!--              </view>-->
+            <view
+              v-if="product.priceOriginal && Number(product.priceOriginal) > 0"
+              class="price-before"
+            >
+              <text class="price-label">优惠前：</text>
+              <text class="price-symbol">¥</text>
+              <text class="price-num">{{ formatAmount(product.priceOriginal) }}</text>
+              <text class="price-unit">{{ unitText }}</text>
             </view>
-            <view class="title-text ss-line-2 ss-m-b-6">{{ state.goodsInfo.product.name }}</view>
-            <view class="subtitle-text ss-line-1">{{ state.goodsInfo.subtitle }}</view>
           </view>
 
-          <!-- 功能卡片 -->
-          <view class="detail-cell-card detail-card ss-flex-col">
-            <detail-cell-sku
-              v-model="state.selectedSkuPrice.spData"
-              :skus="state.goodsInfo.skus"
-              @tap="state.showSelectSku = true"
-            />
-            <detail-cell-service v-if="state.goodsInfo.service" v-model="state.goodsInfo.service" />
-            <detail-cell-params v-if="state.goodsInfo.params" v-model="state.goodsInfo.params" />
+          <!-- 标题行：型号 + 卖点 -->
+          <view class="title-row">
+            <text class="title-code" v-if="product.outProductId">{{ product.outProductId }}</text>
+            <text class="title-name">{{ product.name }}</text>
+            <text class="title-sell" v-if="product.summary">{{ product.summary }}</text>
           </view>
-
-          <!-- 规格与数量弹框 -->
-          <s-select-sku
-            :goodsInfo="state.goodsInfo"
-            :show="state.showSelectSku"
-            @addCart="onAddCart"
-            @buy="onBuy"
-            @change="onSkuChange"
-            @close="state.showSelectSku = false"
-          />
-
         </view>
 
-        <!-- 评价 -->
-<!--        <detail-comment-card class="detail-comment-selector" :goodsId="state.goodsId" />-->
-        <!-- 详情 -->
-        <detail-content-card class="detail-content-selector" :content="state.goodsInfo.product.detailMobileHtml" />
+        <!-- 3. 属性三列行 -->
+        <view class="detail-card attr-card" v-if="attrRows.length">
+          <view class="attr-item" v-for="(it, idx) in attrRows" :key="idx">
+            <text class="attr-label">{{ it.name }}：</text>
+            <text class="attr-value">{{ it.value }}</text>
+          </view>
+        </view>
 
-        <!-- 活动跳转 -->
-<!--        <detail-activity-tip-->
-<!--          v-if="state.goodsInfo.activities"-->
-<!--          :data="state.goodsInfo"-->
-<!--        ></detail-activity-tip>-->
+        <!-- 4. 规格选择（S7：下单入口已隐藏，原商城商品 SKU 链路保留代码但不再展示） -->
+        <view
+          v-if="SHOW_MALL_ORDER_ENTRY && isMallProduct && state.goodsInfo.skus && state.goodsInfo.skus.length"
+          class="detail-card sku-card"
+        >
+          <detail-cell-sku
+            v-model="state.selectedSkuPrice.spData"
+            :skus="state.goodsInfo.skus"
+            @tap="state.showSelectSku = true"
+          />
+        </view>
 
-        <!-- 详情tabbar -->
-        <detail-tabbar v-model="state.goodsInfo">
-          <!-- TODO: 缺货中 已售罄 判断 设计-->
-          <view class="buy-box ss-flex ss-col-center ss-p-r-20" v-if="state.goodsInfo.totalStock > 0">
-            <button
-              class="ss-reset-button add-btn ui-Shadow-Main"
-              @tap="state.showSelectSku = true"
-            >
-              加入购物车
-            </button>
-            <button
-              class="ss-reset-button buy-btn ui-Shadow-Main"
-              @tap="state.showSelectSku = true"
-            >
-              立即购买
+        <!-- 5. 产品介绍分区 -->
+        <view class="intro-section" id="intro-section">
+          <view class="section-head">
+            <view class="section-line"></view>
+            <view class="section-title">产品介绍</view>
+          </view>
+          <view class="intro-content" style="line-height: 0">
+            <mp-html :content="detailHtml"></mp-html>
+          </view>
+        </view>
+
+        <!-- 6. 右侧浮动按钮组（预约 / 客服 / 电话 / 分享） -->
+        <view class="float-tools">
+          <view class="float-btn wl-tap" @tap="goAppointment">
+            <text class="cicon-order-o"></text>
+            <text class="float-text">预约</text>
+          </view>
+          <view class="float-btn wl-tap" @tap="onService">
+            <text class="cicon-service"></text>
+            <text class="float-text">客服</text>
+          </view>
+          <view class="float-btn wl-tap" @tap="onPhone">
+            <text class="cicon-phone"></text>
+            <text class="float-text">电话</text>
+          </view>
+          <view class="float-btn wl-tap" @tap="onShare">
+            <text class="cicon-share"></text>
+            <text class="float-text">分享</text>
+          </view>
+          <view class="float-btn float-home wl-tap" @tap="goHome">
+            <text class="float-text">首页</text>
+          </view>
+        </view>
+
+        <!-- 规格弹框（S7：下单入口隐藏，原组件保留） -->
+        <s-select-sku
+          v-if="SHOW_MALL_ORDER_ENTRY && isMallProduct"
+          :goodsInfo="state.goodsInfo"
+          :show="state.showSelectSku"
+          @addCart="onAddCart"
+          @buy="onBuy"
+          @change="onSkuChange"
+          @close="state.showSelectSku = false"
+        />
+
+        <!-- 联系方式弹窗（S7 任务 7.5：客服入口改为微信/电话弹窗） -->
+        <su-popup :show="state.showContact" round="10" @close="state.showContact = false">
+          <view class="contact-pop">
+            <view class="contact-pop-title">{{ state.contactTitle }}</view>
+            <view class="contact-pop-value">{{ state.contactValue }}</view>
+            <button class="ss-reset-button contact-pop-btn ui-BG-Main" @tap="copyContact">
+              复制
             </button>
           </view>
-          <view class="buy-box ss-flex ss-col-center ss-p-r-20" v-else>
-            <button class="ss-reset-button disabled-btn" disabled> 已售罄 </button>
-          </view>
-        </detail-tabbar>
-        <s-coupon-get
-          v-model="state.couponInfo"
-          :show="state.showModel"
-          @close="state.showModel = false"
-          @get="onGet"
-        />
-        <s-activity-pop
-          v-model="state.activityInfo"
-          :show="state.showActivityModel"
-          @close="state.showActivityModel = false"
-        />
+        </su-popup>
       </block>
     </s-layout>
   </view>
 </template>
 
 <script setup>
-  import { reactive, computed } from 'vue';
-  import { onLoad, onPageScroll } from '@dcloudio/uni-app';
+  /**
+   * 产品详情（S5 任务 5.3）
+   *
+   * 接口：GET /no-auth/product/detail/{id}
+   * 数据：product / skus / brand / params / videoUrlFull / videoCoverFull
+   *
+   * 关键点：
+   *   - **无「加入购物车」「立即购买」按钮**（参考图 #10/#11，R6 无支付）
+   *   - product_type=1（商城商品）仍保留原 SKU 选择 / 下单链路（R2 原有功能保留），
+   *     但主入口不暴露；product_type=2（产品介绍）完全无下单入口
+   *   - 右侧浮动按钮：预约 / 客服(微信) / 电话 / 分享，全部有真实响应
+   */
+  import { computed, reactive } from 'vue';
+  import { onLoad, onShow } from '@dcloudio/uni-app';
   import sheep from '@/sheep';
-  import { formatSales, formatGoodsSwiper, formatPrice } from '@/sheep/hooks/useGoods';
-  import detailNavbar from './components/detail/detail-navbar.vue';
+  import { formatGoodsSwiper } from '@/sheep/hooks/useGoods';
+  import $share from '@/sheep/platform/share';
   import detailCellSku from './components/detail/detail-cell-sku.vue';
-  import detailCellService from './components/detail/detail-cell-service.vue';
-  import detailCellParams from './components/detail/detail-cell-params.vue';
-  import detailTabbar from './components/detail/detail-tabbar.vue';
-  import detailSkeleton from './components/detail/detail-skeleton.vue';
-  import detailCommentCard from './components/detail/detail-comment-card.vue';
-  import detailContentCard from './components/detail/detail-content-card.vue';
-  import detailActivityTip from './components/detail/detail-activity-tip.vue';
+  import { showShareModal } from '@/sheep/hooks/useModal';
   import { isEmpty } from 'lodash';
-
-  // import detailActivityTip from './components/detail/detail-activity-tip.vue';
-  // import detailTab from './components/detail/detail-tab.vue';
-  // import detailCoupon from './components/detail/detail-coupon.vue';
-  onPageScroll(() => {});
 
   const state = reactive({
     goodsId: 0,
@@ -171,249 +169,416 @@
     showSelectSku: false,
     goodsSwiper: [],
     selectedSkuPrice: {},
-    showModel: false,
-    total: 0,
-    couponInfo: [],
-    showActivityModel: false,
-    activityInfo: [],
+    showContact: false,
+    contactTitle: '',
+    contactValue: '',
+    companyCard: {},
   });
 
-  // 规格变更
-  function onSkuChange(e) {
-    console.log('e',e)
-    state.selectedSkuPrice = e;
-  }
+  /**
+   * S7 任务 7.2：下单入口隐藏开关。
+   * 商城下单/SKU 弹框/购物车链路代码保留（R2），但不在产品详情页暴露入口。
+   */
+  const SHOW_MALL_ORDER_ENTRY = false;
 
-  // 添加购物车
-  function onAddCart(e) {
-    sheep.$store('cart').add(e).then(res => {
-      state.showSelectSku = false
-    });
-  }
+  const product = computed(() => state.goodsInfo?.product || {});
+  const detailHtml = computed(
+    () => product.value.detailMobileHtml || product.value.detailHtml || '',
+  );
+  const isMallProduct = computed(() => Number(product.value.productType) === 1);
+  const unitText = computed(() => {
+    const u = product.value.unit || '';
+    return u ? `元 / ${u}` : '';
+  });
+  const attrRows = computed(() => {
+    const params = state.goodsInfo?.params || [];
+    return params
+      .filter((it) => it && (it.paramName || it.title))
+      .slice(0, 3)
+      .map((it) => ({ name: it.paramName || it.title, value: it.paramValue || it.content || '' }));
+  });
 
-  // 立即购买
-  function onBuy(e) {
-    console.log('下单物品：',e)
-    sheep.$router.go('/pages/order/confirm', {
-      data: JSON.stringify({
-        order_type: 'goods',
-        goods_list: [
-          {
-            goods_id: e.productId,
-            goods_num: e.buyNum,
-            skuId: e.id
-          },
-        ],
-      }),
-    });
-    state.showSelectSku = false
-  }
-  //营销活动
-  function onActivity() {
-    state.activityInfo = state.goodsInfo.promos;
-    state.showActivityModel = true;
-  }
-
-  //立即领取
-  async function onGet(id) {
-    const { error, msg } = await sheep.$api.coupon.get(id);
-    if (error === 0) {
-      uni.showToast({
-        title: msg,
-      });
-      setTimeout(() => {
-        getCoupon();
-      }, 1000);
-    }
+  function formatAmount(v) {
+    if (v === null || v === undefined || v === '') return '0.00';
+    return Number(v).toFixed(2);
   }
 
   const shareInfo = computed(() => {
-    const product = state.goodsInfo?.product;
-    if (isEmpty(product)) return {};
+    if (isEmpty(product.value)) return {};
     return sheep.$platform.share.getShareInfo(
       {
-        title: product.name,
-        image: sheep.$url.cdn(product.pic),
-        desc: product.subtitle || '',
-        params: {
-          page: '2',
-          query: product.id,
-        },
+        title: product.value.name,
+        image: sheep.$url.cdn(product.value.pic),
+        desc: product.value.summary || '',
+        params: { page: '2', query: product.value.id },
       },
       {
-        type: 'goods', // 商品海报
-        title: product.name, // 商品标题
-        image: sheep.$url.cdn(product.pic), // 商品主图
-        price: product.price, // 商品价格
-        original_price: product.priceOriginal, // 商品原价
+        type: 'goods',
+        title: product.value.name,
+        image: sheep.$url.cdn(product.value.pic),
+        price: product.value.price,
+        original_price: product.value.priceOriginal,
       },
     );
   });
 
+  function buildSwiper(p) {
+    const list = [];
+    if (p.videoUrlFull) {
+      list.push({ src: p.videoUrlFull, type: 'video', poster: p.videoCoverFull || '' });
+    }
+    if (p.albumPics) {
+      list.push(...formatGoodsSwiper(p.albumPics.split(',').filter((s) => s.trim())));
+    } else if (p.pic) {
+      list.push({ src: sheep.$url.cdn(p.pic), type: 'image' });
+    }
+    return list;
+  }
+
+  function onSkuChange(e) {
+    state.selectedSkuPrice = e;
+  }
+
+  function onAddCart(e) {
+    sheep.$store('cart')
+      .add(e)
+      .then(() => {
+        state.showSelectSku = false;
+      });
+  }
+
+  function onBuy(e) {
+    sheep.$router.go('/pages/order/confirm', {
+      data: JSON.stringify({
+        order_type: 'goods',
+        goods_list: [{ goods_id: e.productId, goods_num: e.buyNum, skuId: e.id }],
+      }),
+    });
+    state.showSelectSku = false;
+  }
+
+  function goAppointment() {
+    sheep.$router.go('/pages/appointment/index', {
+      productId: product.value.id || '',
+      productName: product.value.name || '',
+    });
+  }
+
+  function onService() {
+    // 在线客服：进入客服聊天页（REST + 轮询，消息同步外部平台）
+    sheep.$router.go('/pages/chat/index');
+  }
+
+  function copyContact() {
+    sheep.$helper.copyText(state.contactValue);
+    state.showContact = false;
+  }
+
+  function onPhone() {
+    const phone = state.companyCard.phone;
+    if (!phone) {
+      sheep.$helper.toast('暂未配置联系电话');
+      return;
+    }
+    uni.makePhoneCall({ phoneNumber: String(phone), fail: () => {} });
+  }
+
+  function onShare() {
+    showShareModal();
+  }
+
+  function goHome() {
+    sheep.$router.go('/pages/index/index');
+  }
+
+  async function loadCompanyCard() {
+    try {
+      const res = await sheep.$api.data.getSysConfig({ configKey: 'mall.companyCard' });
+      const { ok, data } = sheep.$helper.unwrap(res);
+      if (ok && data) {
+        state.companyCard = JSON.parse(data);
+      }
+    } catch (e) {
+      // 企业名片读取失败不影响详情展示
+    }
+  }
+
   onLoad(async (options) => {
-    // 非法参数
+    // S6 任务 6.3：从分享链接进入商品详情时解析 spm（记录分享 + 绑定上下级）
+    if (options && options.spm) {
+      // 页面已带 id 与 spm 进入，这里只做埋点与绑定，不再二次跳转
+      $share.decryptSpm(options.spm, { skipRedirect: true });
+    }
     if (!options.id) {
       state.goodsInfo = null;
+      state.skeletonLoading = false;
       return;
     }
     state.goodsId = options.id;
-    // 加载商品信息
-    sheep.$api.goods.detail(state.goodsId).then((res) => {
-      console.log('商品数据：', res)
+    loadCompanyCard();
+    try {
+      const res = await sheep.$api.goods.detail(options.id);
+      state.goodsInfo = res || null;
+      if (res && res.product) {
+        state.goodsSwiper = buildSwiper(res);
+        let totalStock = 0;
+        (res.skus || []).forEach((it) => {
+          totalStock += it.stock || 0;
+        });
+        res.totalStock = totalStock;
+      }
+    } catch (e) {
+      state.goodsInfo = null;
+    } finally {
       state.skeletonLoading = false;
-      state.goodsInfo = res;
-      state.goodsSwiper = formatGoodsSwiper(state.goodsInfo.product.albumPics.split(','));
-      let totalStock = 0;
-      res.skus.forEach(it=>{
-        totalStock += it.stock;
-      })
-      state.goodsInfo.totalStock = totalStock;
-    });
-    // const { error, data } = await sheep.$api.coupon.listByGoods(state.goodsId);
-    // if (error === 0) {
-    //   state.couponInfo = data;
-    // }
+    }
+  });
+
+  onShow(() => {
+    uni.hideTabBar({ fail: () => {} });
   });
 </script>
 
 <style lang="scss" scoped>
+  .detail-skeleton {
+    padding: 24rpx;
+
+    .sk-block {
+      background-color: #f5f5f5;
+      border-radius: $radius-card;
+      margin-bottom: 20rpx;
+    }
+
+    .sk-swiper {
+      height: 600rpx;
+    }
+
+    .sk-title {
+      height: 140rpx;
+    }
+
+    .sk-cell {
+      height: 200rpx;
+    }
+  }
+
+  .detail-swiper {
+    margin-bottom: 20rpx;
+  }
+
   .detail-card {
-    background-color: #ffff;
-    margin: 14rpx 20rpx;
-    border-radius: 10rpx;
+    background-color: var(--ui-BG);
+    margin: 0 20rpx 20rpx;
+    padding: 24rpx;
+    border: 1rpx solid var(--ui-Border-card);
+    border-radius: $radius-card;
+  }
+
+  /* 双价行 */
+  .price-row {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    flex-wrap: wrap;
+  }
+
+  .price-after {
+    color: $color-accent-price;
+    display: flex;
+    align-items: baseline;
+
+    .price-label {
+      font-size: 24rpx;
+    }
+
+    .price-symbol {
+      font-size: 24rpx;
+    }
+
+    .price-num {
+      font-size: 44rpx;
+      font-weight: 600;
+      line-height: 48rpx;
+    }
+
+    .price-unit {
+      font-size: 24rpx;
+      margin-left: 4rpx;
+    }
+  }
+
+  .price-before {
+    color: var(--ui-TC-3);
+    display: flex;
+    align-items: baseline;
+
+    .price-label {
+      font-size: 24rpx;
+    }
+
+    .price-num {
+      font-size: 28rpx;
+      text-decoration: line-through;
+    }
+
+    .price-unit {
+      font-size: 22rpx;
+      margin-left: 4rpx;
+    }
+  }
+
+  /* 标题行 */
+  .title-row {
+    margin-top: 20rpx;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+  }
+
+  .title-code {
+    font-size: 32rpx;
+    font-weight: 600;
+    color: var(--ui-TC);
+    margin-right: 16rpx;
+  }
+
+  .title-name {
+    font-size: 32rpx;
+    font-weight: 600;
+    color: var(--ui-TC);
+    line-height: 46rpx;
+  }
+
+  .title-sell {
+    width: 100%;
+    margin-top: 8rpx;
+    font-size: 26rpx;
+    color: var(--ui-TC-2);
+    line-height: 38rpx;
+  }
+
+  /* 属性三列 */
+  .attr-card {
+    display: flex;
+    justify-content: space-between;
+    gap: 12rpx;
+  }
+
+  .attr-item {
+    flex: 1;
+    min-width: 0;
+    font-size: 24rpx;
+    line-height: 36rpx;
+  }
+
+  .attr-label {
+    color: var(--ui-TC-3);
+  }
+
+  .attr-value {
+    color: var(--ui-TC);
+  }
+
+  /* 产品介绍 */
+  .intro-section {
+    margin: 0 20rpx 40rpx;
+    padding: 24rpx;
+    border: 1rpx solid var(--ui-Border-card);
+    border-radius: $radius-card;
+    background-color: var(--ui-BG);
+  }
+
+  .section-head {
+    display: flex;
+    align-items: center;
+    margin-bottom: 20rpx;
+
+    .section-line {
+      width: 6rpx;
+      height: 30rpx;
+      background-color: var(--ui-TC);
+      border-radius: 3rpx;
+    }
+
+    .section-title {
+      margin-left: 16rpx;
+      font-size: 32rpx;
+      font-weight: 600;
+      color: var(--ui-TC);
+    }
+  }
+
+  .intro-content {
+    width: 100%;
     overflow: hidden;
   }
 
-  // 价格标题卡片
-  .title-card {
-    .price-box {
-      .price-text {
-        font-size: 42rpx;
-        font-weight: 500;
-        color: #ff3000;
-        line-height: 30rpx;
-        font-family: OPPOSANS;
-
-        &::before {
-          content: '￥';
-          font-size: 30rpx;
-        }
-      }
-
-      .origin-price-text {
-        font-size: 26rpx;
-        font-weight: 400;
-        text-decoration: line-through;
-        color: $gray-c;
-        font-family: OPPOSANS;
-
-        &::before {
-          content: '￥';
-        }
-      }
-    }
-
-    .sales-text {
-      font-size: 26rpx;
-      font-weight: 500;
-      color: $gray-c;
-    }
-
-    .discounts-box {
-      .tag-content {
-        flex: 1;
-        min-width: 0;
-        white-space: nowrap;
-      }
-      .tag-box {
-        overflow: hidden;
-        text-overflow: ellipsis;
-      }
-      .tag {
-        flex-shrink: 0;
-        padding: 4rpx 10rpx;
-        font-size: 24rpx;
-        font-weight: 500;
-        border-radius: 4rpx;
-        color: var(--ui-BG-Main);
-        background: var(--ui-BG-Main-tag);
-      }
-
-      .discounts-title {
-        font-size: 24rpx;
-        font-weight: 500;
-        color: var(--ui-BG-Main);
-        line-height: normal;
-      }
-
-      .cicon-forward {
-        color: var(--ui-BG-Main);
-        font-size: 24rpx;
-        line-height: normal;
-        margin-top: 4rpx;
-      }
-    }
-
-    .title-text {
-      font-size: 30rpx;
-      font-weight: bold;
-      line-height: 42rpx;
-    }
-
-    .subtitle-text {
-      font-size: 26rpx;
-      font-weight: 400;
-      color: $dark-9;
-      line-height: 42rpx;
-    }
+  /* 右侧浮动按钮组 */
+  .float-tools {
+    position: fixed;
+    right: 24rpx;
+    bottom: 200rpx;
+    z-index: 90;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
   }
 
-  // 购买
-  .buy-box {
-    .add-btn {
-      width: 214rpx;
-      height: 72rpx;
-      font-weight: 500;
-      font-size: 28rpx;
-      border-radius: 40rpx 0 0 40rpx;
-      background-color: var(--ui-BG-Main-light);
-      color: var(--ui-BG-Main);
-    }
+  .float-btn {
+    width: 88rpx;
+    height: 88rpx;
+    margin-bottom: 20rpx;
+    border-radius: 50%;
+    border: 1rpx solid var(--ui-Border-card);
+    background-color: rgba(255, 255, 255, 0.95);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    color: var(--ui-TC-1);
 
-    .buy-btn {
-      width: 214rpx;
-      height: 72rpx;
-      font-weight: 500;
-      font-size: 28rpx;
-
-      border-radius: 0 40rpx 40rpx 0;
-      background: linear-gradient(90deg, var(--ui-BG-Main), var(--ui-BG-Main-gradient));
-      color: $white;
-    }
-    .disabled-btn {
-      width: 428rpx;
-      height: 72rpx;
-      border-radius: 40rpx;
-      background: #999999;
-      color: $white;
-    }
-  }
-
-  .model-box {
-    height: 60vh;
-    .model-content {
-      height: 56vh;
-    }
-    .title {
+    > text:first-child {
       font-size: 36rpx;
-      font-weight: bold;
-      color: #333333;
+      line-height: 40rpx;
     }
 
-    .subtitle {
-      font-size: 26rpx;
-      font-weight: 500;
-      color: #333333;
+    .float-text {
+      font-size: 18rpx;
+      line-height: 24rpx;
     }
+  }
+
+  .float-home {
+    background-color: var(--ui-BG-Main);
+    border-color: var(--ui-BG-Main);
+    color: #ffffff;
+  }
+
+  /* 联系号码弹窗 */
+  .contact-pop {
+    padding: 48rpx 40rpx 40rpx;
+    text-align: center;
+  }
+
+  .contact-pop-title {
+    font-size: 26rpx;
+    color: var(--ui-TC-3);
+  }
+
+  .contact-pop-value {
+    margin-top: 16rpx;
+    font-size: 40rpx;
+    font-weight: 600;
+    color: var(--ui-TC);
+  }
+
+  .contact-pop-btn {
+    margin-top: 36rpx;
+    width: 100%;
+    height: 80rpx;
+    line-height: 80rpx;
+    border-radius: $round-pill;
+    font-size: 28rpx;
+    color: #ffffff;
   }
 </style>

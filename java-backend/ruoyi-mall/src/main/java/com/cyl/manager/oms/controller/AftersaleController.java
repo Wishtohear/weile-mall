@@ -94,6 +94,7 @@ public class AftersaleController extends BaseController {
         return ResponseEntity.ok(service.deleteById(id));
     }
 
+    @PreAuthorize("@ss.hasPermi('oms:aftersale:edit')")
     @PostMapping("/dealWith")
     public ResponseEntity<Boolean> updateStatus(@RequestBody DealWithAftersaleForm request){
         LoginUser user = SecurityUtils.getLoginUser();
@@ -115,6 +116,7 @@ public class AftersaleController extends BaseController {
         }
     }
 
+    @PreAuthorize("@ss.hasPermi('oms:aftersale:log')")
     @GetMapping("/log/{orderId}")
     public ResponseEntity<List<OrderOperateHistoryVO>> log(@PathVariable Long orderId){
         return ResponseEntity.ok(service.log(orderId));

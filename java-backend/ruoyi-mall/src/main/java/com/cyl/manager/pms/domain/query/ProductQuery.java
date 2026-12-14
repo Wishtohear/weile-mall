@@ -18,6 +18,12 @@ public class ProductQuery {
     /** CATEGORY_ID 精确匹配 */
     private Long categoryId;
 
+    /** 产品类型：1商城商品 2产品介绍 精确匹配 */
+    private Integer productType;
+
+    /** 所属系列 精确匹配 */
+    private Long seriesId;
+
     /** 商品编码 精确匹配 */
     private String outProductId;
 

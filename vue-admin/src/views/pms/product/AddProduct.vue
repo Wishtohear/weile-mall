@@ -132,6 +132,41 @@
       </el-card>
       <el-card style="margin: 20px 20px; font-size: 14px">
         <div slot="header">
+          <span>商品参数</span>
+          <span class="text-gray" style="margin-left: 10px; font-size: 12px">
+            用于详情页的参数行展示，如「生产时间：20天」；仅编辑已有商品时可保存
+          </span>
+        </div>
+        <el-form-item label="参数列表">
+          <el-table :data="paramList" border size="small" style="width: 100%">
+            <el-table-column label="参数名" width="260">
+              <template v-slot="{ row }">
+                <el-input v-model="row.paramName" placeholder="如 生产时间"/>
+              </template>
+            </el-table-column>
+            <el-table-column label="参数值">
+              <template v-slot="{ row }">
+                <el-input v-model="row.paramValue" placeholder="如 20天"/>
+              </template>
+            </el-table-column>
+            <el-table-column label="排序" width="120">
+              <template v-slot="{ row }">
+                <el-input-number v-model="row.sort" :min="0" size="small" controls-position="right"/>
+              </template>
+            </el-table-column>
+            <el-table-column label="操作" width="80" align="center">
+              <template v-slot="{ $index }">
+                <el-button type="text" icon="el-icon-delete" @click="removeParam($index)">删除</el-button>
+              </template>
+            </el-table-column>
+          </el-table>
+          <el-button type="primary" plain icon="el-icon-plus" size="mini" style="margin-top: 10px"
+                     @click="addParam">添加参数
+          </el-button>
+        </el-form-item>
+      </el-card>
+      <el-card style="margin: 20px 20px; font-size: 14px">
+        <div slot="header">
           <span>详情页</span>
         </div>
         <el-form-item label="移动端" prop="detailMobileHtml">
@@ -153,6 +188,7 @@
 
 <script>
 import {addPmsProduct, getPmsProduct, updatePmsProduct} from "@/api/pms/product";
+import {listProductParam, saveProductParam} from "@/api/pms/productParam";
 import ProductCategorySelect from "@/views/components/ProductCategorySelect";
 import BrandSelect from "@/views/components/BrandSelect";
 
@@ -173,6 +209,8 @@ export default {
       },
       skuAttr:[],
       albumPics:null,
+      // 商品参数（详情页参数行）
+      paramList: [],
       productAttr: [
         {
           name: '颜色',
@@ -265,7 +303,33 @@ export default {
           this.productAttr =JSON.parse(this.form.productAttr)
         }
         this.refreshSku()
+        this.loadParams(id)
       });
+    },
+    /** 加载商品参数 */
+    loadParams(productId) {
+      listProductParam(productId).then(res => {
+        this.paramList = res || []
+      }).catch(() => {
+        this.paramList = []
+      })
+    },
+    /** 新增一行参数 */
+    addParam() {
+      this.paramList.push({
+        paramName: '',
+        paramValue: '',
+        sort: this.paramList.length + 1
+      })
+    },
+    /** 删除一行参数 */
+    removeParam(index) {
+      this.paramList.splice(index, 1)
+    },
+    /** 保存商品参数（仅编辑已有商品时可用） */
+    saveParams(productId) {
+      const valid = this.paramList.filter(it => it.paramName && it.paramName.trim() !== '')
+      return saveProductParam(productId, valid)
     },
     /** 提交按钮 */
     submitForm() {
@@ -283,14 +347,20 @@ export default {
           }
           if (this.form.id != null) {
             updatePmsProduct(this.form).then(response => {
+              // 商品保存成功后再保存参数（参数依赖商品id）
+              return this.saveParams(this.form.id)
+            }).then(() => {
               this.$modal.msgSuccess("修改成功");
+              this.cancel();
+            }).catch(() => {
+              this.$modal.msgError("保存失败，请重试");
             });
           } else {
             addPmsProduct(this.form).then(response => {
-              this.$modal.msgSuccess("新增成功");
+              this.$modal.msgSuccess("新增成功，可在商品列表中再次编辑以补充参数");
+              this.cancel();
             });
           }
-          this.cancel();
         }else{
           if(this.form.name){
             this.$alert('请填写规格价格', '提示', {

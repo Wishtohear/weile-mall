@@ -46,6 +46,7 @@ public class OrderController extends BaseController {
         return ResponseEntity.ok(service.selectList(query, page));
     }
 
+    @PreAuthorize("@ss.hasPermi('oms:order:edit')")
     @PostMapping("/receiver/update")
     public ResponseEntity<Boolean> updateReceiver(@RequestBody Order order) {
         return ResponseEntity.ok(service.updateReceiver(order));
@@ -116,6 +117,7 @@ public class OrderController extends BaseController {
         }
     }
 
+    @PreAuthorize("@ss.hasPermi('oms:order:log')")
     @GetMapping("/log/{orderId}")
     public ResponseEntity<List<OrderOperateHistoryVO>> log(@PathVariable Long orderId){
         return ResponseEntity.ok(service.log(orderId));

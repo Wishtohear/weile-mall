@@ -22,12 +22,18 @@ public class ProductVO extends BaseAudit {
    /** CATEGORY_ID */
     @Excel(name = "CATEGORY_ID")
     private Long categoryId;
+   /** 产品类型：1商城商品 2产品介绍（无支付） */
+    @Excel(name = "产品类型")
+    private Integer productType;
    /** 商品编码 */
     @Excel(name = "商品编码")
     private String outProductId;
    /** NAME */
     @Excel(name = "NAME")
     private String name;
+   /** 副标题/卖点短句 */
+    @Excel(name = "副标题")
+    private String summary;
    /** 主图 */
     @Excel(name = "主图")
     private String pic;
@@ -43,6 +49,9 @@ public class ProductVO extends BaseAudit {
    /** PRICE */
     @Excel(name = "PRICE")
     private BigDecimal price;
+   /** 优惠前价 */
+    @Excel(name = "优惠前价")
+    private BigDecimal priceOriginal;
    /** 单位 */
     @Excel(name = "单位")
     private String unit;
@@ -55,12 +64,21 @@ public class ProductVO extends BaseAudit {
    /** 移动端网页详情 */
     @Excel(name = "移动端网页详情")
     private String detailMobileHtml;
+   /** 详情视频地址（存 key，展示时生成 URL） */
+    @Excel(name = "详情视频")
+    private String videoUrl;
+   /** 视频封面 */
+    @Excel(name = "视频封面")
+    private String videoCover;
    /** 品牌名称 */
     @Excel(name = "品牌名称")
     private String brandName;
    /** 商品分类名称 */
     @Excel(name = "商品分类名称")
     private String productCategoryName;
+   /** 所属系列（一级分类冗余） */
+    @Excel(name = "所属系列")
+    private Long seriesId;
     @Excel(name = "商品销售属性，json格式")
     private String productAttr;
     private List<Sku> skuList;
