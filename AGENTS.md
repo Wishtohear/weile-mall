@@ -7,22 +7,34 @@
 
 ## 0. 当前阶段（最重要）
 
-**当前处于「S1 已完成，待进入 S2」阶段。**
+**当前处于「VR 域已闭合，全部开发阶段完成」阶段（三端功能全部实施，仅剩真机/凭证验收）。**
 
 | 已完成 | 未开始 |
 |---|---|
-| ✅ 文档基线（docs/00–12） | ⛔ S2 建表与业务域后端 |
-| ✅ 阻塞项修复（配置/分享/分销 url/响应形态） | ⛔ S3 管理端新页面 |
-| ✅ S1 存储抽象层 + 七牛对接 | ⛔ S4/S5 小程序换皮与页面 |
-| ✅ 权限注解补齐 | ⛔ S6 分销闭环 |
+| ✅ 文档基线（docs/00–13） | ⛔ 七牛真实凭证（D14）未配 |
+| ✅ 阻塞项修复（配置/分享/分销 url/响应形态） | ⛔ 小程序真机/开发者工具视觉验收 |
+| ✅ S1 存储抽象层 + 七牛对接 | ⛔ 管理端页面浏览器实操验收 |
+| ✅ 权限注解补齐 | |
+| ✅ **Flyway 自动迁移（V1–V19，幂等已验证）** | |
+| ✅ **S2 后端全套（产品/视频/预约/会员/分销/首页聚合/VR）** | |
+| ✅ **S3 管理端全新页面（含 VR 场景/材质/户型/筛选 4 页）** | |
+| ✅ **S4 小程序换皮 + 5 tab** | |
+| ✅ **S5 小程序页面（首页/产品中心/产品详情/案例/视频详情/我的/预约/二维码/收藏/会员申请/VR 演示厅）** | |
+| ✅ **S6 分销闭环（分享埋点/`spread_uid` 绑定/订单完成自动入佣/结算定时任务/提现审核打款）** | |
+| ✅ **S7 隐藏项与全量回归（商城链路入口隐藏、提现/佣金/团队/分销订单链路修复、35 项接口冒烟通过）** | |
+| ✅ **VR 演示厅域（V15/V16、4 表、小程序+管理端、模式 A/B 图片切换方案，28 项验证通过）** | |
+| ✅ **管理端权限补齐（V17、前端 `v-hasPermi`、`@PreAuthorize` 与 `sys_menu` 对齐：0 缺口）** | |
+| ✅ **视频会员下载 + 会员等级判定（`/h5/video/download/{id}`、`ums_member.level>0`、审核通过自动升级）** | |
+| ✅ **在线客服 + 外部平台对接（V18/V19、REST 轮询、Webhook 推送 `generic/wecom/feishu`、入站回推回调）** | |
 
-**下一步**：见 [docs/13-阻塞项修复与S1实施记录](./docs/13-阻塞项修复与S1实施记录.md) §9.3。
+**下一步**：假外部验收（七牛 D14 凭证 + 小程序真机/开发者工具视觉验收 + 管理端页面浏览器实操）。
 
 | 允许 | 禁止 |
 |---|---|
 | 按 [docs/10](./docs/10-实施路线与验收标准.md) 的 S2 顺序推进 | 跳过 S0 未闭合决策直接开发 |
 | 修改 `docs/**`、`README.md`、`AGENTS.md` | 在无 MySQL/Redis 环境下声称"已验证启动" |
 | 编写可重复执行的增量 SQL | 修改 `sql/数据和结构.sql`（那是基线） |
+| **新增 Flyway `V{n}__` 迁移脚本** | **修改已执行过的 `V*.sql`**（checksum 变化会启动失败） |
 | 补充单元测试 | 用 mock 数据冒充真实接口验证 |
 
 ---
@@ -55,6 +67,7 @@
 | **R6** | 新增「产品介绍」：与商品**同结构**，但**无支付** |
 | **R7** | 新增「视频案例」：视频数据用**七牛云对象存储**，需对接 |
 | **R10** | **保留分销能力**（现有前端 6 页 + 6 组件已现成，补后端即可） |
+| **会员** | `ums_member.level > 0` 即会员；企业/门店会员申请审核通过自动升级，管理端会员列表可手动调整 |
 
 ### 2.2 明确不做
 
@@ -174,19 +187,200 @@ src/
 
 ---
 
-## 6. 数据库变更约定
+## 6. 数据库与 Flyway 规范
+
+### 6.1 开发库连接信息（**开发环境允许明文**）
+
+> 需求方明确：**开发库可写明文密码，方便开发**。以下为开发环境（dev）唯一口径。
+
+| 项 | 值 |
+|---|---|
+| 主机 | `192.168.31.7` |
+| 端口 | `3306` |
+| 库名 | `weile-mall`（**含中划线，SQL 中必须用反引号包裹**） |
+| 用户名 | `weile-mall` |
+| 密码 | `XhsNfHHkCK3BmPhR` |
+| 版本 | MySQL **8.0.45** |
+| 字符集 | `utf8mb4` / `utf8mb4_general_ci` |
+| 账号权限 | 仅 `weile-mall.*` 的 ALL PRIVILEGES（**无建库权限**） |
+
+**开发 Redis（同一台机器）**：
+
+| 项 | 值 |
+|---|---|
+| 主机 | `192.168.31.7` |
+| 端口 | `6379` |
+| **database** | **`4`（强制）** |
+| 密码 | `qwer1234` |
+
+> ⚠️ **Redis 必须用 db 4**。该 Redis 是多项目共用，用 db 0 会与其它项目的 key 互相污染（缓存、登录 token、锁、验证码全部串）。**禁止**改回 `database: 0`，**禁止**指向 `localhost`。
+
+**JDBC URL（注意 3 个 MySQL 8 必需参数）**：
+
+```
+jdbc:mysql://192.168.31.7:3306/weile-mall?useUnicode=true&characterEncoding=utf8&zeroDateTimeBehavior=convertToNull&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=Asia/Shanghai&rewriteBatchedStatements=true
+```
+
+| 参数 | 为什么必需 |
+|---|---|
+| `useSSL=false` | 内网开发库未配 SSL，开启会连接失败 |
+| `allowPublicKeyRetrieval=true` | MySQL 8 默认 `caching_sha2_password`，不加会报 `Public Key Retrieval is not allowed` |
+| `serverTimezone=Asia/Shanghai` | 避免时间偏移 8 小时 |
+
+### 6.2 配置落点
+
+| 文件 | 是否入库 | 说明 |
+|---|---|---|
+| `ruoyi-admin/src/main/resources/application-dev.yml` | ❌ **不入库**（gitignore） | 本地实际使用，含明文密码 |
+| `ruoyi-admin/src/main/resources/application-dev.yml.example` | ✅ 入库 | 模板，密码位为占位文案 |
+
+> ⚠️ **禁止**把 `application-dev.yml` 加入版本控制；`.example` 里**禁止**出现真实密码。
+
+### 6.3 Flyway 规范（强制）
+
+**版本**：`flyway-core 6.0.8`（由 `spring-boot-dependencies 2.2.13.RELEASE` BOM 管理，**不要手写版本号**）。
+> 不要升级到 Flyway 10/11 —— 那些版本要求 JDK 17，本项目是 **JDK 8**。
+
+**目录**：`ruoyi-admin/src/main/resources/db/migration/`
+
+**命名**：`V{序号}__{描述}.sql`（**双下划线**）
+
+| 已有脚本 | 内容 |
+|---|---|
+| `V1__init_baseline.sql` | 45 张表结构 + 16 条若依/商城初始化数据（113 KB） |
+| `V2__init_address.sql` | `address` 表 + 56923 条全国省市区（7.37 MB） |
+| `V3__coupon_permission.sql` | `act:memberCoupon:add/edit/remove` 权限码 + 超管授权 |
+| `V4__product_intro_param.sql` | `pms_product` 加 6 字段（`product_type` 等）+ `pms_product_param` 建表 + 3 个索引 |
+| `V5__create_cms_video.sql` | 视频案例域 3 表：`cms_video_category` / `cms_video_case` / `cms_video_interaction` |
+| `V6__cms_video_menu.sql` | 「内容管理」目录 + 视频案例/视频系列菜单与按钮权限（固定 `menu_id` 2400-2410） |
+| `V7__cms_video_list_perm.sql` | 补 `cms:videoCase:list` / `cms:videoCategory:list` 两个列表权限码（2411/2412） |
+| `V8__appointment_member_point.sql` | `ums_feedback` 加 8 字段（`biz_type` 等）+ `ums_member_account` 加 3 点数 + `ums_member_favorite` + `ums_member_apply` |
+| `V9__create_mkt_distribution.sql` | 分销 4 表（`ums_distributor` / `mkt_commission_rule` / `mkt_commission_log` / `mkt_withdraw`）+ 1 条默认佣金规则 |
+| `V10__mkt_member_menu.sql` | 「分销管理」目录 + 4 子菜单 + 「会员申请」菜单（2500-2522）；「意见反馈」改名为「预约申请」 |
+| `V11__feedback_edit_perm.sql` | 补 `ums:feedback:edit` 权限码（2530） |
+| `V12__feedback_remove_perm.sql` | 补 `ums:feedback:remove` 权限码（2531） |
+| `V13__home_company_config.sql` | 首页/企业名片 6 个 `sys_config` 默认项（`mall.homeBanners` 等） |
+| `V14__create_mkt_share_log.sql` | 分销分享埋点表 `mkt_share_log`（分享者/访客/spm/页面类型/平台/来源/场景 + 3 索引） |
+| `V15__create_cms_vr.sql` | VR 演示厅 4 表：`cms_vr_scene` / `cms_vr_material` / `cms_vr_space` / `cms_vr_filter` + 8 条筛选维度预置 |
+| `V16__cms_vr_menu.sql` | 「VR演示厅」菜单 + 4 子菜单 + 20 权限码（2600-2624） + 超管授权 |
+| `V17__admin_permission_gap.sql` | 补齐管理端 Controller 引用、`sys_menu` 缺失的 39 个权限码（2630-2668）+ 超管授权 |
+| `V18__create_cms_chat.sql` | 在线客服 4 表（会话/消息/外部平台/推送日志）+ `mall.chat` 默认配置 |
+| `V19__cms_chat_menu.sql` | 「在线客服」菜单 + 2 子菜单 + 12 权限码（2700-2724） + 超管授权 |
+
+| `V12__feedback_remove_perm.sql` | 补 `ums:feedback:remove` 权限码（2531） |
+
+> **菜单类脚本用固定 `menu_id` + `INSERT ... ON DUPLICATE KEY UPDATE`**，不要用 `LAST_INSERT_ID()` 串联。
+> 自增 id 每次重跑都会漂移，导致 `sys_role_menu` 里的授权指向旧 id 而失效。
+
+**控制器加了 `@PreAuthorize` 就必须确认权限码存在**：`sys_menu` 里没有对应 `perms` 时，
+即使超管角色以外的用户授权了菜单也会 403。查漏方法：
+
+```sql
+SELECT perms FROM `sys_menu` WHERE perms IN ('域:业务:动作', ...);
+```
+
+**新增迁移脚本的硬性规则**：
+
+| # | 规则 |
+|---|---|
+| 1 | **只增不改**：已提交的 `V*.sql` **禁止修改**（checkum 会变，启动直接失败） |
+| 2 | **编号递增**：新脚本用 `V3__`、`V4__`…，不复用已用编号 |
+| 3 | **禁止 `DROP TABLE` / `TRUNCATE` / `DELETE` 全表** |
+| 4 | **建表用 `CREATE TABLE IF NOT EXISTS`** |
+| 5 | **插入用 `INSERT IGNORE`** 或 `INSERT ... ON DUPLICATE KEY UPDATE` |
+| 6 | **改表前先判存在**：MySQL 8 不支持 `ADD COLUMN IF NOT EXISTS`，需用存储过程查 `information_schema` 后再 `ALTER` |
+| 7 | **禁止调用 `flyway clean`**（配置已设 `clean-disabled: true`） |
+| 8 | **脚本必须能重复手工执行**（用于排障/多环境补跑） |
+| 9 | **大表数据**（如地址）单独成版本，不与结构变更混在一个脚本 |
+| 10 | 每个脚本头部注释：目的 / 影响表 / 可重复性 / 回滚方式 |
+
+**示例：安全的加字段脚本**
+
+```sql
+-- V3__add_product_type.sql
+-- 目的：pms_product 增加 product_type 字段
+-- 影响表：pms_product
+-- 可重复执行：是
+-- 回滚：ALTER TABLE `pms_product` DROP COLUMN `product_type`;
+
+SET @col_exists := (
+  SELECT COUNT(*) FROM information_schema.columns
+  WHERE table_schema = 'weile-mall'
+    AND table_name = 'pms_product'
+    AND column_name = 'product_type'
+);
+SET @sql := IF(@col_exists = 0,
+  'ALTER TABLE `pms_product` ADD COLUMN `product_type` int(1) DEFAULT 1 COMMENT ''1商品 2产品介绍''',
+  'SELECT 1');
+PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+```
+
+### 6.4 Flyway 当前配置（application-dev.yml）
+
+```yaml
+spring:
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+    baseline-on-migrate: true      # 允许在非空库初始化
+    baseline-version: 0
+    encoding: UTF-8
+    validate-on-migrate: true      # 校验 checksum，防篡改
+    out-of-order: false
+    clean-disabled: true           # 禁止 clean 误删
+    table: flyway_schema_history
+```
+
+### 6.5 验证记录（实测，勿凭记忆）
+
+| 项 | 结果 |
+|---|---|
+| V1 执行 | 92 条语句，0 失败，耗时 ~1.8s |
+| V2 执行 | 56927 条语句，0 失败，耗时 ~50.5s |
+| V3 执行 | 3 条权限码 + 3 条授权，耗时 0.05s |
+| V4 执行 | 46 条语句（6 字段 + 3 索引 + 1 表），耗时 0.13s |
+| V5 执行 | 3 条建表语句，耗时 0.03s |
+| V6 执行 | 11 条菜单 + 11 条授权，耗时 0.04s |
+| V7 执行 | 2 条权限码 + 2 条授权，耗时 0.01s |
+| V8 执行 | 67 条语句（8+3 字段、2 索引、2 新表），耗时 0.76s |
+| V9 执行 | 4 张表 + 1 条默认规则，耗时 0.15s |
+| V10 执行 | 21 条菜单 + 21 条授权 + 2 条改名，耗时 0.02s |
+| V11 / V12 执行 | 各 1 条权限码 + 1 条授权，耗时 ~0.01s |
+| V13 执行 | 6 条 `sys_config` 默认项，耗时 0.15s |
+| V14 执行 | 1 张表 `mkt_share_log` + 3 索引，耗时 ~0.1s |
+| V15 / V16 执行 | 4 张 VR 表 + 8 条筛选维度 + 25 条菜单/授权，耗时 0.227s |
+| V17 执行 | 39 条权限码 + 39 条超管授权，耗时 0.068s |
+| V18 / V19 执行 | 4 张客服表 + 1 条 `mall.chat` 配置 + 15 条菜单/权限，耗时 0.283s |
+| 迁移后表数 | 65（64 业务表 + `flyway_schema_history`） |
+| `address` 行数 | 56923 |
+| `sys_menu` 行数 | 298 |
+| `sys_role_menu` 行数 | 245 |
+| `sys_user` / `sys_role` / `sys_config` / `sys_dict_data` | 2 / 4 / 12 / 80 |
+| **幂等验证** | **第二次启动输出 `Schema is up to date. No migration necessary.`，所有行数完全不变** ✅ |
+| 启动验证 | `Started RuoYiApplication in 10.6~15.2 seconds`，`/captchaImage` 200 ✅ |
+
+### 6.6 隔离要求
 
 | 规则 | 说明 |
 |---|---|
-| **增量脚本** | 一律新增 `sql/upgrade/V{日期}_{描述}.sql`，**不改** `sql/数据和结构.sql` |
-| **可重复执行** | 用 `CREATE TABLE IF NOT EXISTS`，`ALTER` 前先查 `information_schema` |
-| **不清库** | 禁止 `DROP DATABASE` / `DROP TABLE` / `TRUNCATE` |
-| **头部注释** | 目的、影响表、可重复性、回滚方式 |
-| **菜单同步** | 新增菜单必须同时插 `sys_menu` + `sys_role_menu`（admin 角色 id=1） |
-| **数据初始化** | 与结构变更分开脚本 |
-| **命名** | 业务表沿用前缀：`pms_`/`oms_`/`act_`/`ums_`；新域用 `cms_`（内容）、`mkt_`（营销关系） |
+| 开发库专用 | `192.168.31.7/weile-mall` 是**开发库**，可随意清空重建 |
+| 生产库禁连 | 本地开发**禁止**连接生产库 |
+| 数据重置 | 需要从零验证时，用 `sql/upgrade/gen/` 下的脚本思路或手工清库，**禁止**在生产执行 |
+| Redis 库号 | 固定 **db 4**；该实例多项目共用，换库号即污染 |
 
-设计见 [docs/07-数据模型设计草案.md](docs/07-数据模型设计草案.md)。
+### 6.7 已踩的坑（第二次接手别重踩）
+
+| # | 坑 | 正确做法 |
+|---|---|---|
+| 1 | 以为加 `flyway-core` 依赖就会自动迁移 | 启动类排除了 `DataSourceAutoConfiguration`，`FlywayAutoConfiguration` 会整块跳过 → 必须手工装配 `FlywayConfig` |
+| 2 | 让 Flyway 复用业务 Druid 数据源 | Druid wall 过滤器会把 `SELECT @@foreign_key_checks` 判定不合规并断连，报 `connection disabled` → 用 `SimpleDriverDataSource` 独立数据源 |
+| 3 | 只注册 Flyway Bean 就够了 | `SysConfigServiceImpl.@PostConstruct` 仍可能先跑 → 用 `FlywayDependsOnRegistrar` 给 `sqlSessionFactory` 加 `depends-on=flyway` |
+| 4 | 修改已执行过的 `V*.sql` | checksum 变化会直接启动失败 → **只增不改**，改内容必须新增版本号 |
+| 5 | 用 PowerShell 5.1 跑 `sql/upgrade/gen/*.ps1` | 中文乱码导致语法错误 → 必须用 **pwsh 7** |
+| 6 | **用 `updateById()` 做「部分更新」** | 项目配了 `mybatis-plus.global-config.db-config.update-strategy: ignored`，`updateById` 会把**所有未赋值字段写成 NULL**，非空列直接报 `Column 'xxx' cannot be null` → **部分更新必须用 `UpdateWrapper` 显式 `set()`** |
+| 7 | `@JsonFormat` 只加在出参 DTO 上 | 该注解同时控制反序列化。前传 `yyyy-MM-dd HH:mm:ss` 给 `LocalDateTime` 字段时，不加注解会报 `could not be parsed at index 10` |
+| 8 | 用 `mvn -q package` 验证改动 | `-q` 会隐藏 repackage 阶段，增量构建可能**不更新 jar**；改动后必须 `mvn clean package` 并核对 jar 时间戳，否则测的是旧代码 |
+| 9 | 直接 `npm run build:prod` 构建管理端 | Node 17+ 会报 `error:0308010C:digital envelope routines::unsupported` → 必须设 `NODE_OPTIONS=--openssl-legacy-provider`（本机 Node 为 v24，实测必现） |
 
 ---
 
@@ -261,6 +455,7 @@ src/
 | **不推送** | 除非用户明确要求 |
 | **不 force push** | 禁止 |
 | **不跳过 hooks** | 禁止 `--no-verify` |
+| **按功能分批提交** | 每批任务完成后按功能域拆分多个 commit（后端/管理端/小程序/文档各自按功能归类），不把多域改动混成一个提交；同一文件跨多功能的随其主功能批提交 |
 
 **提交信息前缀**：`feat` / `fix` / `docs` / `style` / `refactor` / `chore`
 
@@ -307,6 +502,9 @@ src/
 | 22 | 以为 `HomeConfigVO.banners` 是数组 | 是 **String**（JSON 原文未解析），且没有 menus/companyCard 字段 |
 | 23 | 以为优惠券管理接口有权限控制 | `CouponActivityController` 等**无 `@PreAuthorize`**，接口裸奔 |
 | 24 | 以为 5 tab 随便放分包 | `switchTab` 只能跳**主包**页；且主包有 2MB 上限，需先实测体积 |
+| 25 | 以为 `s-tabbar` 的凸起逻辑是 `list % 2` | 数组与数字比较恒 `NaN` → 必须是 `list.length % 2`（S4 已修） |
+| 26 | 以为换主色要逐组件改样式 | `theme/_style.scss` 按 `$colors` 批量生成 `main-{key}` —— 在 `_var.scss` 加 `graphite` + 改 `store/app.js` 的 `theme` + `sys.js` 兜底即可全局生效 |
+| 27 | 新增 tab 图标去建 `static/tabbar/*.png` | 本项目用**字体图标** `cicon-*`（`su-tabbar-item` 的 `iconClass`），自动随选中色换色且不占包体积 |
 
 ---
 
