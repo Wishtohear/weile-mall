@@ -1,0 +1,383 @@
+<template>
+  <s-layout
+    title="案例展示"
+    tabbar="/pages/case/index"
+    :bgStyle="{ color: '#ffffff' }"
+    :onShareAppMessage="shareInfo"
+  >
+    <view class="case-page">
+      <!-- 顶部系列 tab 横滑 -->
+      <scroll-view class="case-tabs" scroll-x :show-scrollbar="false">
+        <view
+          class="case-tab"
+          :class="{ active: state.activeCategory === null }"
+          @tap="onCategory(null)"
+        >
+          全部
+        </view>
+        <view
+          v-for="it in state.categories"
+          :key="it.id"
+          class="case-tab"
+          :class="{ active: state.activeCategory === it.id }"
+          @tap="onCategory(it.id)"
+        >
+          {{ it.name }}
+        </view>
+      </scroll-view>
+
+      <!-- 加载态 -->
+      <view v-if="state.loading && state.list.length === 0" class="case-loading">
+        <uni-load-more status="loading" :content-text="{ contentrefresh: '加载中…' }" />
+      </view>
+
+      <!-- 错误态 + 重试 -->
+      <s-empty
+        v-else-if="state.error"
+        icon="/static/internet-empty.png"
+        :text="state.error"
+        showAction
+        actionText="重新加载"
+        @clickAction="reload"
+      />
+
+      <!-- 空态 -->
+      <s-empty
+        v-else-if="state.list.length === 0"
+        icon="/static/data-empty.png"
+        text="暂无案例，敬请期待"
+      />
+
+      <!-- 双列瀑布流 -->
+      <view v-else class="waterfall">
+        <view class="waterfall-col">
+          <view
+            class="case-card wl-tap"
+            v-for="it in state.leftList"
+            :key="it.id"
+            @tap="goDetail(it)"
+          >
+            <view class="case-cover">
+              <image
+                class="case-img"
+                :src="it.coverUrlFull || it.coverUrl"
+                mode="widthFix"
+                @load="(e) => onCoverLoad(e, it)"
+              />
+              <view class="case-play">
+                <text class="cicon-play-arrow"></text>
+              </view>
+              <view v-if="it.tag" class="case-badge">{{ it.tag }}</view>
+            </view>
+            <view class="case-title ss-line-2">{{ it.title }}</view>
+          </view>
+        </view>
+        <view class="waterfall-col">
+          <view
+            class="case-card wl-tap"
+            v-for="it in state.rightList"
+            :key="it.id"
+            @tap="goDetail(it)"
+          >
+            <view class="case-cover">
+              <image
+                class="case-img"
+                :src="it.coverUrlFull || it.coverUrl"
+                mode="widthFix"
+                @load="(e) => onCoverLoad(e, it)"
+              />
+              <view class="case-play">
+                <text class="cicon-play-arrow"></text>
+              </view>
+              <view v-if="it.tag" class="case-badge">{{ it.tag }}</view>
+            </view>
+            <view class="case-title ss-line-2">{{ it.title }}</view>
+          </view>
+        </view>
+      </view>
+
+      <uni-load-more
+        v-if="state.list.length > 0"
+        :status="state.loadStatus"
+        :content-text="{
+          contentdown: '上拉加载更多',
+          contentrefresh: '加载中…',
+          contentnomore: '没有更多了',
+        }"
+      />
+    </view>
+  </s-layout>
+</template>
+
+<script setup>
+  /**
+   * 案例展示（S5 任务 5.4，S4 时是骨架页）
+   *
+   * 接口：
+   *   - GET /no-auth/video/category/list 系列
+   *   - POST /no-auth/video/list 分页（仅上架，置顶优先）
+   *
+   * 布局：顶部系列 tab（选中黑色加粗 + 下划线）+ 双列瀑布流（封面高度随原图比例）
+   */
+  import { computed, reactive } from 'vue';
+  import { onLoad, onShow, onPullDownRefresh, onReachBottom } from '@dcloudio/uni-app';
+  import sheep from '@/sheep';
+
+  uni.hideTabBar();
+
+  const PAGE_SIZE = 10;
+
+  const state = reactive({
+    loading: false,
+    error: '',
+    categories: [],
+    activeCategory: null,
+    list: [],
+    leftList: [],
+    rightList: [],
+    page: 0,
+    totalPages: 0,
+    loadStatus: 'more',
+    coverHeightMap: {},
+  });
+
+  const shareInfo = computed(() =>
+    sheep.$platform.share.getShareInfo(
+      {
+        title: '威勒商城 · 案例展示',
+        desc: '真实空间案例，看见饰面之美',
+        image: sheep.$url.cdn(sheep.$store('app').info.logo || ''),
+        params: { page: '1' },
+      },
+      { type: 'user' },
+    ),
+  );
+
+  async function loadCategories() {
+    try {
+      const res = await sheep.$api.video.categoryList();
+      const { ok, data } = sheep.$helper.unwrap(res);
+      if (ok && Array.isArray(data)) {
+        state.categories = data;
+      }
+    } catch (e) {
+      // 系列加载失败不阻塞列表
+    }
+  }
+
+  function onCategory(id) {
+    state.activeCategory = id;
+    reload();
+  }
+
+  function reload() {
+    state.page = 0;
+    state.list = [];
+    state.leftList = [];
+    state.rightList = [];
+    state.loadStatus = 'more';
+    loadList(true);
+  }
+
+  function splitColumns(rows, append) {
+    // 简单瀑布流：按已累计高度分列，无高度信息时交替分配
+    if (!append) {
+      state.leftList = [];
+      state.rightList = [];
+      state._leftH = 0;
+      state._rightH = 0;
+    }
+    rows.forEach((it) => {
+      const h = state.coverHeightMap[it.id] || 360;
+      const leftH = state._leftH || 0;
+      const rightH = state._rightH || 0;
+      if (leftH <= rightH) {
+        state.leftList.push(it);
+        state._leftH = leftH + h;
+      } else {
+        state.rightList.push(it);
+        state._rightH = rightH + h;
+      }
+    });
+  }
+
+  async function loadList(reset = false) {
+    if (state.loading) return;
+    state.loading = true;
+    state.error = '';
+    try {
+      const query = {};
+      if (state.activeCategory !== null) query.categoryId = state.activeCategory;
+      const res = await sheep.$api.video.list(query, { page: state.page, size: PAGE_SIZE });
+      const { content, totalPages } = res || {};
+      const rows = Array.isArray(content) ? content : [];
+      if (reset) {
+        state.list = rows;
+        splitColumns(rows, false);
+      } else {
+        state.list = state.list.concat(rows);
+        splitColumns(rows, true);
+      }
+      state.totalPages = totalPages || 0;
+      state.loadStatus = state.page + 1 < state.totalPages ? 'more' : 'noMore';
+    } catch (e) {
+      state.error = '案例加载失败，请重试';
+    } finally {
+      state.loading = false;
+    }
+  }
+
+  function loadMore() {
+    if (state.loadStatus === 'noMore' || state.loading) return;
+    state.page += 1;
+    state.loadStatus = 'loading';
+    loadList();
+  }
+
+  function onCoverLoad(e, it) {
+    // 记录封面显示高度，供瀑布流分列用
+    if (e && e.detail && e.detail.height) {
+      state.coverHeightMap[it.id] = e.detail.height;
+    }
+  }
+
+  function goDetail(it) {
+    sheep.$router.go('/pages/case/detail', { id: it.id });
+  }
+
+  onLoad(async () => {
+    await loadCategories();
+    reload();
+  });
+
+  onShow(() => {
+    uni.hideTabBar({ fail: () => {} });
+  });
+
+  onPullDownRefresh(async () => {
+    await loadCategories();
+    reload();
+    uni.stopPullDownRefresh();
+  });
+
+  onReachBottom(() => {
+    loadMore();
+  });
+</script>
+
+<style lang="scss" scoped>
+  .case-page {
+    background-color: var(--ui-BG);
+    padding-bottom: 40rpx;
+  }
+
+  .case-tabs {
+    display: flex;
+    white-space: nowrap;
+    height: 88rpx;
+    padding: 0 $space-page;
+    box-sizing: border-box;
+    border-bottom: 1rpx solid var(--ui-Line);
+
+    .case-tab {
+      display: inline-flex;
+      align-items: center;
+      height: 88rpx;
+      margin-right: 40rpx;
+      font-size: 28rpx;
+      color: var(--ui-TC-3);
+      position: relative;
+
+      &.active {
+        color: var(--ui-TC);
+        font-weight: 600;
+
+        &::after {
+          content: '';
+          position: absolute;
+          left: 50%;
+          bottom: 12rpx;
+          transform: translateX(-50%);
+          width: 48rpx;
+          height: 4rpx;
+          border-radius: 4rpx;
+          background-color: var(--ui-TC);
+        }
+      }
+    }
+  }
+
+  .case-loading {
+    padding-top: 120rpx;
+  }
+
+  /* 双列瀑布流 */
+  .waterfall {
+    display: flex;
+    align-items: flex-start;
+    padding: 20rpx $space-page 0;
+  }
+
+  .waterfall-col {
+    flex: 1;
+    min-width: 0;
+
+    &:first-child {
+      margin-right: 16rpx;
+    }
+  }
+
+  .case-card {
+    margin-bottom: 16rpx;
+    background-color: var(--ui-BG);
+    border: 1rpx solid var(--ui-Border-card);
+    border-radius: $radius-card;
+    overflow: hidden;
+  }
+
+  .case-cover {
+    position: relative;
+    width: 100%;
+    background-color: #111111;
+  }
+
+  .case-img {
+    width: 100%;
+    display: block;
+  }
+
+  .case-play {
+    position: absolute;
+    right: 12rpx;
+    top: 12rpx;
+    width: 48rpx;
+    height: 48rpx;
+    border-radius: 50%;
+    background-color: rgba(0, 0, 0, 0.5);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #ffffff;
+    font-size: 24rpx;
+  }
+
+  .case-badge {
+    position: absolute;
+    right: 12rpx;
+    bottom: 12rpx;
+    padding: 0 16rpx;
+    height: 36rpx;
+    line-height: 36rpx;
+    border-radius: $round-pill;
+    background-color: $color-accent-tag;
+    color: #ffffff;
+    font-size: 20rpx;
+  }
+
+  .case-title {
+    padding: 16rpx;
+    font-size: 26rpx;
+    color: var(--ui-TC);
+    line-height: 38rpx;
+  }
+</style>
