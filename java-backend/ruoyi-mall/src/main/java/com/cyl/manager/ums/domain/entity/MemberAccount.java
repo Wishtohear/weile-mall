@@ -10,7 +10,13 @@ import lombok.Data;
 import com.baomidou.mybatisplus.annotation.TableName;
 /**
  * 会员账户表对象 ums_member_account
- * 
+ *
+ * <p>两套账本：
+ * <ul>
+ *   <li>积分（{@code integralBalance}）——原有，用于积分商城/抵扣</li>
+ *   <li>点数（{@code pointBalance}）——参考图「已用点数 / 总点数」，与积分不互通</li>
+ * </ul>
+ *
  * @author zcc
  */
 @Data
@@ -29,6 +35,18 @@ public class MemberAccount {
     /** 历史总共积分 */
     @Excel(name = "历史总共积分")
     private BigDecimal totalIntegralBalance;
+
+    /** 当前可用点数 */
+    @Excel(name = "当前可用点数")
+    private BigDecimal pointBalance;
+
+    /** 已用点数 */
+    @Excel(name = "已用点数")
+    private BigDecimal pointUsed;
+
+    /** 累计获得点数 */
+    @Excel(name = "累计获得点数")
+    private BigDecimal pointTotal;
 
     /** 修改时间 */
     private LocalDateTime updateTime;

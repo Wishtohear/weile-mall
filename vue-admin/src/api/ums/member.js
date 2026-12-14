@@ -69,6 +69,15 @@ export function changeAccountStatus(data) {
   })
 }
 
+// 修改会员等级（0普通 1会员；视频下载等会员权益按 level>0 判定）
+export function changeMemberLevel(data) {
+  return request({
+    url: '/ums/member/level/change',
+    method: 'post',
+    data: data
+  })
+}
+
 // 获取解密手机号
 export function decryptedPhone(data) {
   return request({

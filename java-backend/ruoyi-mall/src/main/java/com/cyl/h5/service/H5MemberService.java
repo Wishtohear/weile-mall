@@ -72,6 +72,9 @@ public class H5MemberService {
     @Autowired
     private MemberLogininforMapper memberLogininforMapper;
 
+    @Autowired
+    private com.cyl.manager.ums.mapper.MemberAccountMapper memberAccountMapper;
+
 
     /**
      * 注册
@@ -284,7 +287,24 @@ public class H5MemberService {
         QueryWrapper<MemberWechat> qw = new QueryWrapper<>();
         qw.eq("member_id", member.getId());
         MemberWechat memberWechat = memberWechatMapper.selectOne(qw);
-        memberVO.setOpenId(memberWechat.getOpenid());
+        if (memberWechat != null) {
+            memberVO.setOpenId(memberWechat.getOpenid());
+        }
+        // 点数账本（与积分是两套账本，见 ums_member_account）
+        com.cyl.manager.ums.domain.entity.MemberAccount account =
+                memberAccountMapper.selectById(member.getId());
+        if (account != null) {
+            memberVO.setPointBalance(account.getPointBalance());
+            memberVO.setPointUsed(account.getPointUsed());
+            memberVO.setPointTotal(account.getPointTotal());
+            memberVO.setIntegralTotal(account.getTotalIntegralBalance());
+        } else {
+            // 账户尚未创建时返回 0，避免前端显示 undefined
+            memberVO.setPointBalance(java.math.BigDecimal.ZERO);
+            memberVO.setPointUsed(java.math.BigDecimal.ZERO);
+            memberVO.setPointTotal(java.math.BigDecimal.ZERO);
+            memberVO.setIntegralTotal(java.math.BigDecimal.ZERO);
+        }
         return memberVO;
     }
 

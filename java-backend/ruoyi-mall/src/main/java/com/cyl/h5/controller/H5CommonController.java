@@ -51,6 +51,33 @@ public class H5CommonController {
     return ResponseEntity.ok(feedbackService.insert(feedback));
   }
 
+  /**
+   * 提交预约申请（与意见反馈同表，用 bizType=2 区分）。
+   *
+   * <p>与 {@code /h5/feedback/create} 的区别：这里强制把 {@code bizType} 定为预约，
+   * 避免前端漏传导致数据落到「意见反馈」分类下。
+   */
+  @Log(title = "预约申请", businessType = BusinessType.INSERT)
+  @PostMapping("/h5/appointment/create")
+  public AjaxResult createAppointment(@RequestBody Feedback feedback) {
+    feedback.setBizType(Feedback.BIZ_APPOINTMENT);
+    feedbackService.insert(feedback);
+    return AjaxResult.success("预约已提交，我们会尽快与您联系");
+  }
+
+  /**
+   * 我的预约记录。
+   */
+  @GetMapping("/h5/appointment/my")
+  public AjaxResult myAppointment(@RequestParam(required = false) Integer bizType,
+                                  org.springframework.data.domain.Pageable page) {
+    Long memberId = com.cyl.h5.config.SecurityUtil.getLocalMember().getId();
+    List<Feedback> list = feedbackService.selectMine(memberId, bizType, page);
+    long total = list instanceof com.github.pagehelper.Page
+        ? ((com.github.pagehelper.Page<?>) list).getTotal() : list.size();
+    return AjaxResult.success(new org.springframework.data.domain.PageImpl<>(list, page, total));
+  }
+
 
   @GetMapping("/h5/area")
   public AjaxResult getAddressList() {

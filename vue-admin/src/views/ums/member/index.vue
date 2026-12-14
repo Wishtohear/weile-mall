@@ -84,7 +84,21 @@
         <el-table-column label="备注">
           <template v-slot="scope">
             <span class="mr10">{{scope.row.mark}}</span>
-            <i class="el-icon-edit pointer" @click="showUpdateMark(scope.row)"></i>
+            <i class="el-icon-edit pointer" @click="showUpdateMark(scope.row)" v-hasPermi="['ums:member:edit']"></i>
+          </template>
+        </el-table-column>
+        <el-table-column label="会员等级" width="120" align="center">
+          <template v-slot="scope">
+            <el-tag :type="scope.row.level > 0 ? 'success' : 'info'" size="small">
+              {{ scope.row.level > 0 ? '会员' : '普通' }}
+            </el-tag>
+            <el-button
+              size="mini"
+              type="text"
+              style="margin-left: 6px"
+              @click="toggleMemberLevel(scope.row)"
+              v-hasPermi="['ums:member:edit']"
+            >{{ scope.row.level > 0 ? '降为普通' : '设为会员' }}</el-button>
           </template>
         </el-table-column>
         <el-table-column label="操作" class-name="small-padding fixed-width" fix="right" width="200">
@@ -100,11 +114,13 @@
               size="mini"
               type="text"
               @click="goOrder(scope.row.phoneEncrypted)"
+              v-hasPermi="['ums:member:query']"
             >查看下单</el-button>
             <el-button
               size="mini"
               type="text"
               @click="goCart(scope.row.phoneEncrypted)"
+              v-hasPermi="['ums:member:query']"
             >查看购物车</el-button>
           </template>
         </el-table-column>
@@ -142,6 +158,7 @@
 import {
   addUmsMember,
   changeAccountStatus,
+  changeMemberLevel,
   decryptedPhone,
   delUmsMember,
   exportUmsMember,
@@ -395,6 +412,17 @@ export default {
           this.getList()
         }
       })
+    },
+    // 切换会员等级（会员 / 普通）
+    toggleMemberLevel(row){
+      const nextLevel = row.level > 0 ? 0 : 1
+      const actionText = nextLevel === 1 ? '设为会员' : '降为普通会员'
+      this.$modal.confirm(`是否确认将「${row.nickname || row.id}」${actionText}？`).then(() => {
+        return changeMemberLevel({ memberId: row.id, level: nextLevel })
+      }).then(() => {
+        this.$modal.msgSuccess('操作成功')
+        this.getList()
+      }).catch(() => {})
     },
     goOrder(phone){
       decryptedPhone(phone).then(res => {

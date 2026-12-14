@@ -92,17 +92,34 @@ public class MemberController extends BaseController {
         return ResponseEntity.ok(service.deleteById(id));
     }
 
+    @PreAuthorize("@ss.hasPermi('ums:member:change:status')")
     @Log(title = "会员信息", businessType = BusinessType.UPDATE)
     @PostMapping("/ums/member/status/change")
     public ResponseEntity<Integer> changeStatus(@RequestBody ChangeMemberStatusForm form){
         return ResponseEntity.ok(service.changeStatus(form));
     }
 
+    /**
+     * 修改会员等级（0普通 / 1会员；视频下载等会员权益按 level>0 判定）。
+     */
+    @PreAuthorize("@ss.hasPermi('ums:member:edit')")
+    @Log(title = "会员等级", businessType = BusinessType.UPDATE)
+    @PostMapping("/ums/member/level/change")
+    public ResponseEntity<Integer> changeLevel(@RequestBody ChangeMemberStatusForm form){
+        try {
+            return ResponseEntity.ok(service.changeLevel(form.getMemberId(), form.getLevel()));
+        } catch (IllegalArgumentException e) {
+            throw new com.ruoyi.common.exception.base.BaseException(e.getMessage());
+        }
+    }
+
+    @PreAuthorize("@ss.hasPermi('ums:member:query')")
     @GetMapping("/ums/member/phone/decrypt/{phoneEncrypted}")
     public ResponseEntity<String> getPhoneDecrypted(@PathVariable String phoneEncrypted){
         return ResponseEntity.ok(service.getPhoneDecrypted(phoneEncrypted));
     }
 
+    @PreAuthorize("@ss.hasPermi('ums:member:statistics')")
     @GetMapping("/ums/member/view/statistics/{memberId}")
     public ResponseEntity<MemberDataStatisticsVO> viewStatistics(@PathVariable Long memberId){
         return ResponseEntity.ok(service.viewStatistics(memberId));

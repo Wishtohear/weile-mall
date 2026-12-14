@@ -144,6 +144,27 @@ public class MemberService {
         return memberMapper.update(null, wrapper);
     }
 
+    /**
+     * 修改会员等级（管理端：0普通 1会员；用于视频下载等会员权益判定）。
+     */
+    public Integer changeLevel(Long memberId, Integer level) {
+        if (memberId == null) {
+            throw new IllegalArgumentException("会员ID不能为空");
+        }
+        if (level == null || level < 0) {
+            throw new IllegalArgumentException("会员等级必须为不小于 0 的整数");
+        }
+        Member db = memberMapper.selectById(memberId);
+        if (db == null) {
+            throw new IllegalArgumentException("会员不存在");
+        }
+        UpdateWrapper<Member> wrapper = new UpdateWrapper<>();
+        wrapper.eq("id", memberId);
+        wrapper.set("level", level);
+        wrapper.set("update_time", LocalDateTime.now());
+        return memberMapper.update(null, wrapper);
+    }
+
     public String getPhoneDecrypted(String phoneEncrypted) {
         return AesCryptoUtils.decrypt(aesKey, phoneEncrypted);
     }

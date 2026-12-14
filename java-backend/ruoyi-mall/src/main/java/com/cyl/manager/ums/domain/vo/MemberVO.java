@@ -67,4 +67,12 @@ public class MemberVO extends BaseAudit {
     /** openId */
     @Excel(name = "openId")
     private String openId;
+    /** 当前可用点数（来自 ums_member_account） */
+    private BigDecimal pointBalance;
+    /** 已用点数（来自 ums_member_account） */
+    private BigDecimal pointUsed;
+    /** 累计获得点数（来自 ums_member_account） */
+    private BigDecimal pointTotal;
+    /** 总积分（来自 ums_member_account.total_integral_balance） */
+    private BigDecimal integralTotal;
 }

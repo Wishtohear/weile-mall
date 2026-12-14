@@ -43,12 +43,14 @@ public class FeedbackController extends BaseController {
     }
 
 
+    @PreAuthorize("@ss.hasPermi('ums:feedback:edit')")
     @Log(title = "意见反馈", businessType = BusinessType.UPDATE)
     @PostMapping("/mark/update")
     public ResponseEntity<Integer> editMark(@RequestBody Feedback feedback) {
         return ResponseEntity.ok(service.updateMark(feedback));
     }
 
+    @PreAuthorize("@ss.hasPermi('ums:feedback:edit')")
     @Log(title = "意见反馈", businessType = BusinessType.UPDATE)
     @PostMapping("/handle/status/change")
     public ResponseEntity<Integer> changeStatus(@RequestBody Feedback dto){

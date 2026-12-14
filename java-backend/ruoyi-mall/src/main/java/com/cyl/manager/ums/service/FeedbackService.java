@@ -48,6 +48,10 @@ public class FeedbackService {
             PageHelper.startPage(page.getPageNumber() + 1, page.getPageSize());
         }
         QueryWrapper<Feedback> qw = new QueryWrapper<>();
+        Integer bizType = query.getBizType();
+        if (bizType != null) {
+            qw.eq("biz_type", bizType);
+        }
         String type = query.getType();
         if (!StringUtils.isEmpty(type)) {
             qw.eq("type", type);
@@ -63,6 +67,10 @@ public class FeedbackService {
         String phone = query.getPhone();
         if (!StringUtils.isEmpty(phone)) {
             qw.eq("phone", phone);
+        }
+        String contactNameLike = query.getContactNameLike();
+        if (!StringUtils.isEmpty(contactNameLike)) {
+            qw.like("contact_name", contactNameLike.trim());
         }
         Integer handleStatus = query.getHandleStatus();
         if (handleStatus != null) {
@@ -81,15 +89,18 @@ public class FeedbackService {
     }
 
     /**
-     * 新增意见反馈
+     * 新增意见反馈 / 预约申请。
      *
-     * @param feedback 意见反馈
-     * @return 结果
+     * <p>{@code bizType} 缺省为意见反馈（1），保证老接口 {@code /h5/feedback/create}
+     * 在不传 bizType 时行为与改造前完全一致。
      */
     public int insert(Feedback feedback) {
         feedback.setCreateTime(LocalDateTime.now());
         feedback.setCreateBy(SecurityUtil.getLocalMember().getId());
         feedback.setHandleStatus(0);
+        if (feedback.getBizType() == null) {
+            feedback.setBizType(Feedback.BIZ_FEEDBACK);
+        }
         return feedbackMapper.insert(feedback);
     }
 
@@ -124,7 +135,40 @@ public class FeedbackService {
         UpdateWrapper<Feedback> wrapper = new UpdateWrapper<>();
         wrapper.eq("id", dto.getId());
         wrapper.set("handle_status", dto.getHandleStatus())
-                .set("handle_time",LocalDateTime.now());
+                .set("handle_time", LocalDateTime.now());
+        // 记录处理人与处理备注，便于追溯（前端可能不传，此时保持原值）
+        Long userId = null;
+        try {
+            userId = com.ruoyi.common.utils.SecurityUtils.getUserId();
+        } catch (Exception ignored) {
+            // 非管理端登录态（理论上不会走到这里），忽略即可，不记录处理人
+        }
+        if (userId != null) {
+            wrapper.set("handle_by", userId);
+        }
+        if (StringUtils.isNotEmpty(dto.getHandleRemark())) {
+            wrapper.set("handle_remark", dto.getHandleRemark());
+        }
         return feedbackMapper.update(null, wrapper);
+    }
+
+    /**
+     * 查询当前登录会员的预约/申请记录（小程序「我的-预约记录」用）。
+     *
+     * @param memberId 会员id
+     * @param bizType  业务类型，null 表示全部
+     * @param page     分页
+     */
+    public List<Feedback> selectMine(Long memberId, Integer bizType, Pageable page) {
+        if (page != null) {
+            PageHelper.startPage(page.getPageNumber() + 1, page.getPageSize());
+        }
+        QueryWrapper<Feedback> qw = new QueryWrapper<>();
+        qw.eq("create_by", memberId);
+        if (bizType != null) {
+            qw.eq("biz_type", bizType);
+        }
+        qw.orderByDesc("id");
+        return feedbackMapper.selectList(qw);
     }
 }
