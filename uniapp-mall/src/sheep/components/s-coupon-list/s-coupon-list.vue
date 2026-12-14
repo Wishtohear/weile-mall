@@ -121,7 +121,7 @@
     background: #fff;
     border-radius: 20rpx 20rpx 0 0;
     -webkit-mask: radial-gradient(circle at 12rpx 100%, #0000 12rpx, red 0) -12rpx;
-    box-shadow: 0px 0px 8px rgba(0, 0, 0, 0.04);
+    border: 1rpx solid var(--ui-Border-card);
 
     .tag {
       width: 120rpx;
@@ -165,10 +165,10 @@
     width: 100%;
     background: #fff;
     -webkit-mask: radial-gradient(circle at 12rpx 0%, #0000 12rpx, red 0) -12rpx;
-    box-shadow: rgba(#000, 0.1);
     box-sizing: border-box;
     padding: 24rpx 30rpx;
-    box-shadow: 0px 0px 8px rgba(0, 0, 0, 0.04);
+    border: 1rpx solid var(--ui-Border-card);
+    border-top: none;
     border-radius: 0 0 20rpx 20rpx;
     .desc-title {
       font-size: 24rpx;

@@ -13,7 +13,7 @@ const sys = defineStore({
   actions: {
     setTheme(theme = '') {
       if (theme === '') {
-        this.theme = app().template?.basic.theme || 'orange';
+        this.theme = app().template?.basic.theme || 'graphite';
       } else {
         this.theme = theme;
       }

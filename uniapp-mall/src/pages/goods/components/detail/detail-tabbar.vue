@@ -137,10 +137,9 @@
   }
 
   const onChat = () => {
-    sheep.$helper.toast('功能暂未开发')
-    // sheep.$router.go('/pages/chat/index', {
-    //   id: props.modelValue.id,
-    // });
+    sheep.$router.go('/pages/chat/index', {
+      id: props.modelValue.id,
+    });
   };
   const onShare = () => {
     // 商品详情底部「分享」：打开分享弹窗（转发/海报/复制链接）
@@ -150,7 +149,7 @@
 
 <style lang="scss" scoped>
   .ui-tabbar-box {
-    box-shadow: 0px -6px 10px 0px rgba(51, 51, 51, 0.2);
+    border-top: 1rpx solid var(--ui-Border-card);
   }
   .ui-tabbar {
     display: flex;

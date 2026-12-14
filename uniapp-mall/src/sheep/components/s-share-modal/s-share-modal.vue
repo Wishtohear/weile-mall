@@ -1,12 +1,8 @@
 <template>
   <!-- 分享弹框 -->
   <view>
-    <su-popup :show="state.showShareGuide" :showClose="false" @close="onCloseGuide"></su-popup>
-    <view v-if="state.showShareGuide" class="guide-wrap">
-      <image
-        class="guide-image"
-        :src="sheep.$url.static('/static/img/shop/share/share_guide.png')"
-      ></image>
+    <view v-if="state.showShareGuide" class="guide-wrap" @tap="onCloseGuide">
+      <view class="guide-tip">请点击右上角菜单选择「转发」</view>
     </view>
 
     <su-popup :show="show" round="10" :showClose="false" @close="closeShareModal">
@@ -19,11 +15,7 @@
             open-type="share"
             @tap="onShareByForward"
           >
-            <image
-              class="share-img"
-              :src="sheep.$url.static('/static/img/shop/share/share_wx.png')"
-              mode=""
-            ></image>
+            <text class="share-img cicon-wechat-pay"></text>
             <text class="share-title">微信好友</text>
           </button>
           <button
@@ -31,11 +23,7 @@
             class="share-item share-btn ss-flex-col ss-col-center"
             @tap="onShareByPoster"
           >
-            <image
-              class="share-img"
-              :src="sheep.$url.static('https://git-open.oss-cn-shenzhen.aliyuncs.com/ruoyi-mall/uniapp/icons/share_poster.png')"
-              mode=""
-            ></image>
+            <text class="share-img cicon-image-text-o"></text>
             <text class="share-title">生成海报</text>
           </button>
 
@@ -44,11 +32,7 @@
             class="share-item share-btn ss-flex-col ss-col-center"
             @tap="onShareByCopyLink"
           >
-            <image
-              class="share-img"
-              :src="sheep.$url.static('https://git-open.oss-cn-shenzhen.aliyuncs.com/ruoyi-mall/uniapp/icons/share_link.png')"
-              mode=""
-            ></image>
+            <text class="share-img cicon-file-copy-o"></text>
             <text class="share-title">复制链接</text>
           </button>
         </view>
@@ -144,13 +128,27 @@
 </script>
 
 <style lang="scss" scoped>
-  .guide-image {
-    right: 30rpx;
-    top: 0;
+  .guide-wrap {
     position: fixed;
-    width: 580rpx;
-    height: 430rpx;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
     z-index: 10080;
+    background: rgba(0, 0, 0, 0.65);
+    display: flex;
+    justify-content: flex-end;
+    padding: 120rpx 40rpx 0;
+  }
+
+  .guide-tip {
+    height: 76rpx;
+    padding: 0 28rpx;
+    line-height: 76rpx;
+    background: #ffffff;
+    border-radius: 38rpx;
+    font-size: 26rpx;
+    color: #333333;
   }
 
   // 分享tool
@@ -186,9 +184,13 @@
         .share-img {
           width: 70rpx;
           height: 70rpx;
+          line-height: 70rpx;
+          text-align: center;
+          font-size: 52rpx;
           background: $gray-f;
           border-radius: 50%;
           margin-bottom: 20rpx;
+          color: var(--ui-TC);
         }
 
         .share-title {

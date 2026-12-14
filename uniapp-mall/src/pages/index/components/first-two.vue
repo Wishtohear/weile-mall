@@ -43,7 +43,8 @@
     .goods-content {
       width: 100%;
       background: #ffffff;
-      box-shadow: 0px 0px 20rpx 4rpx rgba(199, 199, 199, 0.22);
+      border: 1rpx solid var(--ui-Border-card);
+      border-top: none;
       padding: 20rpx 0 32rpx 16rpx;
       box-sizing: border-box;
       border-radius: 0 0 10rpx 10rpx;

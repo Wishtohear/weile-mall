@@ -77,7 +77,7 @@
     position: relative;
     z-index: 1;
     background-color: $white;
-    box-shadow: 0 0 20rpx 4rpx rgba(199, 199, 199, 0.22);
+    border: 1rpx solid var(--ui-Border-card);
     border-radius: 20rpx;
 
     .md-img-box {

@@ -26,9 +26,24 @@
       <!-- 7.修改用户名 changeUsername-->
       <change-username v-if="authType === 'changeUsername'"></change-username>
 
-<!--      联系客服-->
-      <view v-if="authType === 'contact'">
-        <mp-html class="contact-content" :content="contact"></mp-html>
+<!--      联系客服（S7：客服入口改为企业名片联系方式，不再依赖不存在的 mall.contact 配置） -->
+      <view v-if="authType === 'contact'" class="contact-panel">
+        <view class="contact-title">联系我们</view>
+        <view class="contact-row" v-if="contact.phone">
+          <text class="contact-label">电话</text>
+          <text class="contact-value" @tap="callPhone">{{ contact.phone }}</text>
+        </view>
+        <view class="contact-row" v-if="contact.wechat">
+          <text class="contact-label">微信</text>
+          <text class="contact-value" @tap="copyText(contact.wechat)">{{ contact.wechat }}</text>
+        </view>
+        <view class="contact-row" v-if="contact.address">
+          <text class="contact-label">地址</text>
+          <text class="contact-value">{{ contact.address }}</text>
+        </view>
+        <view v-if="!contact.phone && !contact.wechat && !contact.address" class="contact-empty">
+          暂未配置联系方式
+        </view>
       </view>
 
       <!-- 第三方登录 -->
@@ -129,7 +144,17 @@ import {computed, onMounted, reactive, ref, watch} from 'vue';
 
   const modalStore = sheep.$store('modal');
 
-  const contact = ref({})
+  const contact = ref({ phone: '', wechat: '', address: '' })
+
+  function callPhone() {
+    if (!contact.value.phone) return;
+    uni.makePhoneCall({ phoneNumber: String(contact.value.phone), fail: () => {} });
+  }
+
+  function copyText(v) {
+    if (!v) return;
+    sheep.$helper.copyText(String(v));
+  }
   // 授权弹窗类型
   const authType = computed(() => modalStore.auth);
   const type = computed(() => modalStore.type);
@@ -173,12 +198,22 @@ import {computed, onMounted, reactive, ref, watch} from 'vue';
         if (preAuthType.value === authType.value) {
           return;
         }
-        //获取客服信息
+        //获取客服信息（S7：读企业名片配置 mall.companyCard，兼容旧 mall.contact）
         if(authType.value === 'contact') {
-          const res = await sheep.$api.data.getSysConfig({configKey:'mall.contact'});
-          contact.value = res.data || {configValue: ''}
+          try {
+            const res = await sheep.$api.data.getSysConfig({configKey:'mall.companyCard'});
+            const raw = res && res.data ? res.data : '';
+            const card = raw ? JSON.parse(raw) : {};
+            contact.value = {
+              phone: card.phone || '',
+              wechat: card.wechat || '',
+              address: card.address || '',
+            };
+          } catch (e) {
+            contact.value = { phone: '', wechat: '', address: '' };
+          }
         }
-        preAuthType.value = 'contact'
+        preAuthType.value = authType.value
       },
   );
 </script>
@@ -206,6 +241,44 @@ import {computed, onMounted, reactive, ref, watch} from 'vue';
     }
     rich-text {
       text-align: center;
+    }
+  }
+
+  .contact-panel {
+    padding: 30rpx 20rpx 40rpx;
+
+    .contact-title {
+      font-size: 32rpx;
+      font-weight: 600;
+      color: #333333;
+      text-align: center;
+      margin-bottom: 24rpx;
+    }
+
+    .contact-row {
+      display: flex;
+      align-items: center;
+      padding: 18rpx 0;
+      border-bottom: 1rpx solid #f0f0f0;
+    }
+
+    .contact-label {
+      width: 110rpx;
+      font-size: 26rpx;
+      color: #999999;
+    }
+
+    .contact-value {
+      flex: 1;
+      font-size: 28rpx;
+      color: #333333;
+    }
+
+    .contact-empty {
+      text-align: center;
+      font-size: 26rpx;
+      color: #999999;
+      padding: 40rpx 0;
     }
   }
 </style>

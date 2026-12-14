@@ -37,11 +37,11 @@
     historyList: [],
   });
 
-  // 搜索
+  // 搜索（S7：商城商品搜索入口下线，统一跳产品中心搜索）
   function onSearch(keyword) {
     if (!keyword) return;
     saveSearchHistory(keyword);
-    sheep.$router.go('/pages/goods/list', { keyword });
+    sheep.$router.go('/pages/product/index', { keyword });
   }
 
   // 保存搜索历史

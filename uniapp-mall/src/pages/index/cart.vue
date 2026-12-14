@@ -1,5 +1,5 @@
 <template>
-  <s-layout title="购物车" tabbar="/pages/index/cart" :bgStyle="{ color: '#fff' }">
+  <s-layout title="购物车" :bgStyle="{ color: '#fff' }">
     <s-empty
       v-if="state.list.length === 0"
       text="购物车空空如也,快去逛逛吧~"

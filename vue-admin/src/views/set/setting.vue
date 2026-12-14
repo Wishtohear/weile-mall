@@ -1,38 +1,265 @@
-<template>
+﻿<template>
   <div class="app-container">
     <el-tabs v-model="activeKey" @tab-click="changeType">
       <el-tab-pane v-for="it in tabList" :key="it.value" :label="it.label" :name="it.value"/>
     </el-tabs>
-    <Editor v-model="currentConfig.configValue" placeholder="请输入内容" type="url"></Editor>
-    <el-button type="primary" class="mt20" @click="asyncOk">保存</el-button>
+
+    <!-- 企业名片：结构化表单（字段固定，逐项编辑比裸 JSON 安全） -->
+    <el-form
+      v-if="activeKey === CFG_COMPANY_CARD"
+      ref="companyForm"
+      :model="companyCard"
+      label-width="120px"
+      class="mt20"
+    >
+      <el-form-item label="品牌 Logo">
+        <oss-image-upload v-model="companyCard.brandLogo" :limit="1"/>
+        <div class="text-gray fs12">建议 1:1，透明底 PNG</div>
+      </el-form-item>
+      <el-form-item label="品牌名称">
+        <el-input v-model="companyCard.brandName" placeholder="如 威勒" maxlength="20" show-word-limit/>
+      </el-form-item>
+      <el-form-item label="品牌副标">
+        <el-input v-model="companyCard.brandSub" placeholder="如 全空间·饰面系统" maxlength="30" show-word-limit/>
+      </el-form-item>
+      <el-form-item label="公司全称">
+        <el-input v-model="companyCard.companyName" placeholder="对外展示的公司名称"/>
+      </el-form-item>
+      <el-form-item label="主体名称">
+        <el-input v-model="companyCard.entityName" placeholder="营业执照主体名"/>
+      </el-form-item>
+      <el-form-item label="联系人">
+        <el-input v-model="companyCard.contactName" placeholder="如 张三"/>
+      </el-form-item>
+      <el-form-item label="联系人职务">
+        <el-input v-model="companyCard.contactTitle" placeholder="如 总经理"/>
+      </el-form-item>
+      <el-form-item label="联系电话">
+        <el-input v-model="companyCard.phone" placeholder="展示与「拨打电话」按钮使用"/>
+      </el-form-item>
+      <el-form-item label="微信号">
+        <el-input v-model="companyCard.wechat" placeholder="「复制微信号」按钮使用"/>
+      </el-form-item>
+      <el-form-item label="公司地址">
+        <el-input v-model="companyCard.address" placeholder="「导航」按钮使用"/>
+      </el-form-item>
+      <el-form-item label="纬度">
+        <el-input-number v-model="companyCard.latitude" :precision="6" :step="0.000001" :controls="false"/>
+        <span class="text-gray fs12 ml10">用于地图导航，如 23.123456</span>
+      </el-form-item>
+      <el-form-item label="经度">
+        <el-input-number v-model="companyCard.longitude" :precision="6" :step="0.000001" :controls="false"/>
+        <span class="text-gray fs12 ml10">用于地图导航，如 113.123456</span>
+      </el-form-item>
+    </el-form>
+
+    <!-- 首页配置：三项 JSON 配置，允许直接编辑（结构与小程序区块一一对应） -->
+    <div v-else-if="activeKey === CFG_HOME_BANNERS" class="mt20">
+      <el-alert
+        type="info"
+        :closable="false"
+        title="首页轮播图"
+        description="数组，每项 { id, imgUrl, linkUrl }；imgUrl 支持完整地址或对象存储 key。"
+        class="mb20"
+      />
+      <div v-for="(it, idx) in homeBanners" :key="idx" class="banner-row">
+        <oss-image-upload v-model="it.imgUrl" :limit="1"/>
+        <el-input v-model="it.linkUrl" placeholder="点击跳转地址，如 /pages/case/index" class="ml10"/>
+        <el-button type="text" class="text-danger ml10" @click="homeBanners.splice(idx, 1)">删除</el-button>
+      </div>
+      <el-button icon="el-icon-plus" @click="addBanner">添加轮播</el-button>
+    </div>
+
+    <div v-else-if="activeKey === CFG_HOME_MENUS" class="mt20">
+      <el-alert
+        type="info"
+        :closable="false"
+        title="首页功能宫格"
+        description="数组，每项 { title, subTitle, icon, url, highlight }；参考图为 3 项，不含 AI 换家。"
+        class="mb20"
+      />
+      <el-table :data="homeMenus" border size="small">
+        <el-table-column label="图标" width="110" align="center">
+          <template slot-scope="scope">
+            <oss-image-upload v-model="scope.row.icon" :limit="1"/>
+          </template>
+        </el-table-column>
+        <el-table-column label="中文标题" width="160">
+          <template slot-scope="scope">
+            <el-input v-model="scope.row.title" size="small" placeholder="如 视频案例"/>
+          </template>
+        </el-table-column>
+        <el-table-column label="英文副标" width="220">
+          <template slot-scope="scope">
+            <el-input v-model="scope.row.subTitle" size="small" placeholder="如 VIDEO CASE STUDIES"/>
+          </template>
+        </el-table-column>
+        <el-table-column label="跳转地址">
+          <template slot-scope="scope">
+            <el-input v-model="scope.row.url" size="small" placeholder="/pages/case/index"/>
+          </template>
+        </el-table-column>
+        <el-table-column label="操作" width="80" align="center">
+          <template slot-scope="scope">
+            <el-button type="text" class="text-danger" @click="homeMenus.splice(scope.$index, 1)">删除</el-button>
+          </template>
+        </el-table-column>
+      </el-table>
+      <el-button icon="el-icon-plus" class="mt20" @click="addMenu">添加宫格</el-button>
+    </div>
+
+    <div v-else-if="activeKey === CFG_HOME_SLOGAN" class="mt20">
+      <el-input
+        v-model="homeSlogan"
+        type="textarea"
+        :rows="3"
+        maxlength="60"
+        show-word-limit
+        placeholder="品牌主张短句，如 同色·同纹·同质，空间饰面一体化"
+      />
+    </div>
+
+    <div v-else-if="activeKey === CFG_HOME_VIDEO_PROMO" class="mt20">
+      <el-form label-width="110px">
+        <el-form-item label="封面图">
+          <oss-image-upload v-model="videoPromo.cover" :limit="1"/>
+        </el-form-item>
+        <el-form-item label="视频">
+          <video-upload v-model="videoPromo.videoUrl"/>
+        </el-form-item>
+        <el-form-item label="点击跳转">
+          <el-input v-model="videoPromo.url" placeholder="留空则点击直接播放"/>
+        </el-form-item>
+      </el-form>
+    </div>
+
+    <div v-else-if="activeKey === CFG_HOME_INTRO_VIDEO" class="mt20">
+      <el-form label-width="110px">
+        <el-form-item label="封面图">
+          <oss-image-upload v-model="introVideo.cover" :limit="1"/>
+        </el-form-item>
+        <el-form-item label="标题">
+          <el-input v-model="introVideo.title" placeholder="如 威勒介绍"/>
+        </el-form-item>
+        <el-form-item label="描述">
+          <el-input v-model="introVideo.desc" type="textarea" :rows="2" placeholder="卡片副文案"/>
+        </el-form-item>
+        <el-form-item label="跳转/视频">
+          <el-input v-model="introVideo.url" placeholder="跳转地址，留空则播放上面的视频"/>
+        </el-form-item>
+      </el-form>
+    </div>
+
+    <!-- 原有富文本配置（客服/隐私/常见问题/关于我们）保持不变 -->
+    <template v-else>
+      <Editor v-model="currentConfig.configValue" placeholder="请输入内容" type="url"></Editor>
+    </template>
+
+    <el-button type="primary" class="mt20" :loading="saving" @click="asyncOk" v-hasPermi="['sys:content:set']">保存</el-button>
     <el-button class="mt20 ml20" @click="getData">重置</el-button>
   </div>
 </template>
 
 <script>
 import {getConfigKey2, addOrUpdate} from '@/api/system/config'
+import VideoUpload from '@/components/VideoUpload/index.vue'
+
+// 与后端 com.cyl.h5.service.HomeService 的常量保持一致
+const CFG_COMPANY_CARD = 'mall.companyCard'
+const CFG_HOME_BANNERS = 'mall.homeBanners'
+const CFG_HOME_MENUS = 'mall.homeMenus'
+const CFG_HOME_SLOGAN = 'mall.homeSlogan'
+const CFG_HOME_VIDEO_PROMO = 'mall.homeVideoPromo'
+const CFG_HOME_INTRO_VIDEO = 'mall.homeIntroVideo'
+
+function emptyCompanyCard() {
+  return {
+    brandLogo: '', brandName: '', brandSub: '', companyName: '', contactName: '',
+    contactTitle: '', phone: '', entityName: '', wechat: '',
+    latitude: 0, longitude: 0, address: '',
+  }
+}
+
+function emptyVideoPromo() {
+  return {cover: '', videoUrl: '', url: ''}
+}
+
+function emptyIntroVideo() {
+  return {cover: '', title: '', desc: '', url: ''}
+}
+
+// 安全解析 JSON，坏数据不阻塞页面渲染
+function safeParse(str, fallback) {
+  if (!str) return fallback
+  try {
+    const v = JSON.parse(str)
+    return v === null || v === undefined ? fallback : v
+  } catch (e) {
+    return fallback
+  }
+}
 
 export default {
+  components: {VideoUpload},
   data() {
     return {
-      //常见问题，隐私协议，联系客服
+      CFG_COMPANY_CARD,
+      CFG_HOME_BANNERS,
+      CFG_HOME_MENUS,
+      CFG_HOME_SLOGAN,
+      CFG_HOME_VIDEO_PROMO,
+      CFG_HOME_INTRO_VIDEO,
       activeKey: 'mall.contact',
       tabList: [
         {label: '客服配置', value: 'mall.contact'},
         {label: '隐私协议', value: 'mall.privacyAgreement'},
         {label: '常见问题', value: 'mall.question'},
         {label: '关于我们', value: 'mall.aboutUs'},
+        {label: '企业名片', value: CFG_COMPANY_CARD},
+        {label: '首页轮播', value: CFG_HOME_BANNERS},
+        {label: '首页宫格', value: CFG_HOME_MENUS},
+        {label: '品牌主张', value: CFG_HOME_SLOGAN},
+        {label: '首页视频位', value: CFG_HOME_VIDEO_PROMO},
+        {label: '介绍横卡', value: CFG_HOME_INTRO_VIDEO},
       ],
       configList: [],
       currentConfig: {
         configValue: '',
-      }
+      },
+      // 结构化编辑态
+      companyCard: emptyCompanyCard(),
+      homeBanners: [],
+      homeMenus: [],
+      homeSlogan: '',
+      videoPromo: emptyVideoPromo(),
+      introVideo: emptyIntroVideo(),
+      saving: false,
     }
   },
   methods: {
     changeType() {
-      this.currentConfig = this.configList.filter(it => it.configKey === this.activeKey)[0]
-      console.log(this.currentConfig)
+      this.currentConfig = this.configList.filter(it => it.configKey === this.activeKey)[0] || {
+        configValue: '',
+        configType: 'N',
+        configKey: this.activeKey,
+      }
+      // 结构化 Tab 从原始 JSON 填充编辑态
+      const value = this.currentConfig.configValue
+      if (this.activeKey === CFG_COMPANY_CARD) {
+        this.companyCard = Object.assign(emptyCompanyCard(), safeParse(value, {}))
+      } else if (this.activeKey === CFG_HOME_BANNERS) {
+        const arr = safeParse(value, [])
+        this.homeBanners = Array.isArray(arr) ? arr : []
+      } else if (this.activeKey === CFG_HOME_MENUS) {
+        const arr = safeParse(value, [])
+        this.homeMenus = Array.isArray(arr) ? arr : []
+      } else if (this.activeKey === CFG_HOME_SLOGAN) {
+        this.homeSlogan = value || ''
+      } else if (this.activeKey === CFG_HOME_VIDEO_PROMO) {
+        this.videoPromo = Object.assign(emptyVideoPromo(), safeParse(value, {}))
+      } else if (this.activeKey === CFG_HOME_INTRO_VIDEO) {
+        this.introVideo = Object.assign(emptyIntroVideo(), safeParse(value, {}))
+      }
     },
     getData() {
       const funcArr = this.tabList.map(it => {
@@ -53,11 +280,78 @@ export default {
         this.changeType()
       })
     },
+    // 把结构化编辑态回写成 JSON 字符串
+    buildConfigValue() {
+      if (this.activeKey === CFG_COMPANY_CARD) {
+        return JSON.stringify(this.companyCard)
+      }
+      if (this.activeKey === CFG_HOME_BANNERS) {
+        return JSON.stringify(this.homeBanners.filter(it => it.imgUrl))
+      }
+      if (this.activeKey === CFG_HOME_MENUS) {
+        return JSON.stringify(this.homeMenus.filter(it => it.title || it.url))
+      }
+      if (this.activeKey === CFG_HOME_SLOGAN) {
+        return this.homeSlogan || ''
+      }
+      if (this.activeKey === CFG_HOME_VIDEO_PROMO) {
+        return JSON.stringify(this.videoPromo)
+      }
+      if (this.activeKey === CFG_HOME_INTRO_VIDEO) {
+        return JSON.stringify(this.introVideo)
+      }
+      return this.currentConfig.configValue
+    },
+    // 保存前的业务校验：给出明确错误信息，不静默失败
+    validate() {
+      if (this.activeKey === CFG_COMPANY_CARD) {
+        if (!this.companyCard.brandName) {
+          this.$message.error('请填写品牌名称')
+          return false
+        }
+        if (this.companyCard.phone && !/^[0-9+\- ]{6,20}$/.test(this.companyCard.phone)) {
+          this.$message.error('联系电话格式不正确')
+          return false
+        }
+      }
+      if (this.activeKey === CFG_HOME_MENUS) {
+        const bad = this.homeMenus.findIndex(it => !it.title || !it.url)
+        if (bad > -1) {
+          this.$message.error(`第 ${bad + 1} 个宫格缺少标题或跳转地址`)
+          return false
+        }
+      }
+      if (this.activeKey === CFG_HOME_BANNERS) {
+        const bad = this.homeBanners.findIndex(it => !it.imgUrl)
+        if (bad > -1) {
+          this.$message.error(`第 ${bad + 1} 张轮播缺少图片`)
+          return false
+        }
+      }
+      return true
+    },
     asyncOk() {
-      addOrUpdate(this.currentConfig).then(res=>{
+      if (!this.validate()) return
+      const payload = Object.assign({}, this.currentConfig, {
+        configKey: this.activeKey,
+        configValue: this.buildConfigValue(),
+        configType: this.currentConfig.configType || 'N',
+      })
+      this.saving = true
+      addOrUpdate(payload).then(() => {
         this.$message.success('保存成功')
         this.getData()
+      }).catch(() => {
+        this.$message.error('保存失败，请检查配置内容')
+      }).finally(() => {
+        this.saving = false
       })
+    },
+    addBanner() {
+      this.homeBanners.push({id: Date.now(), imgUrl: '', linkUrl: ''})
+    },
+    addMenu() {
+      this.homeMenus.push({title: '', subTitle: '', icon: '', url: '', highlight: false})
     }
   },
   created() {
@@ -66,3 +360,23 @@ export default {
 
 }
 </script>
+
+<style scoped>
+.fs12 {
+  font-size: 12px;
+}
+
+.ml10 {
+  margin-left: 10px;
+}
+
+.banner-row {
+  display: flex;
+  align-items: center;
+  margin-bottom: 12px;
+}
+
+.text-danger {
+  color: #f56c6c;
+}
+</style>

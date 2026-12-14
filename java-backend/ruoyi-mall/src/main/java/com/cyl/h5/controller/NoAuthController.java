@@ -2,6 +2,8 @@ package com.cyl.h5.controller;
 
 import cn.hutool.core.util.RandomUtil;
 import com.cyl.h5.domain.vo.HomeConfigVO;
+import com.cyl.h5.domain.vo.HomeIndexVO;
+import com.cyl.h5.service.HomeService;
 import com.cyl.manager.pms.service.ProductCategoryService;
 import com.ruoyi.common.core.domain.AjaxResult;
 import com.ruoyi.common.core.domain.entity.SysDictData;
@@ -28,6 +30,20 @@ public class NoAuthController {
     private ISysDictTypeService dictTypeService;
     @Autowired
     private RedisService redisService;
+    @Autowired
+    private HomeService homeService;
+
+    /**
+     * 首页聚合数据（轮播 / 宫格 / 视频位 / 企业名片 / 品牌主张 / 介绍卡）。
+     *
+     * <p>一次请求返回首屏全部区块，减少小程序请求数。配置项缺失时降级为空值，
+     * 不会因单个配置写坏导致首页白屏。详见 docs/08 §7.1。
+     */
+    @GetMapping("/home/index")
+    public AjaxResult homeIndex() {
+        HomeIndexVO res = homeService.buildHomeIndex();
+        return AjaxResult.successData(res);
+    }
 
     /**
      * 首页配置

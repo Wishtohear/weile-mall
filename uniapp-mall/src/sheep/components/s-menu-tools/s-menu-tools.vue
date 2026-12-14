@@ -6,12 +6,12 @@
       <view class="container-list ss-flex ss-flex-wrap">
         <view class="list-item ss-m-b-24" v-for="(item, index) in list" :key="item.title">
           <view class="ss-flex-col ss-col-center">
-            <button
-              class="ss-reset-button list-image ss-flex ss-row-center ss-col-center"
+            <view
+              class="list-image ss-flex ss-row-center ss-col-center"
               @tap="onClick(item, index)"
             >
-              <image v-if="show" :src="sheep.$url.static(item.icon)" class="list-icon"></image>
-            </button>
+              <text class="list-icon cicon" :class="item.iconClass"></text>
+            </view>
             <view class="list-title ss-m-t-20">{{ item.title }}</view>
           </view>
         </view>
@@ -24,38 +24,36 @@
   import { reactive, computed } from 'vue';
   import sheep from '@/sheep';
   import { showMenuTools, closeMenuTools } from '@/sheep/hooks/useModal';
-  import { showAuthModal } from "@/sheep/hooks/useModal";
 
   const show = computed(() => sheep.$store('modal').menu);
 
   function onClick(item, index) {
     closeMenuTools();
     if (item.title === '客服') {
-      showAuthModal('contact','center')
+      sheep.$router.go('/pages/chat/index');
       return
     }
     if (item.url) sheep.$router.go(item.url);
   }
-
   const list = [
     {
       url: '/pages/index/index',
-      icon: '/static/img/shop/tools/home.png',
+      iconClass: 'cicon-home-o',
       title: '首页',
     },
     {
-      url: '/pages/index/search',
-      icon: '/static/img/shop/tools/search.png',
+      url: '/pages/product/index',
+      iconClass: 'cicon-search',
       title: '搜索',
     },
     {
       url: '/pages/public/feedback',
-      icon: '/static/img/shop/tools/feedback.png',
+      iconClass: 'cicon-file-text-o',
       title: '意见反馈',
     },
     {
-      url: '/pages/chat/index',
-      icon: '/static/img/shop/tools/service.png',
+      url: '',
+      iconClass: 'cicon-service-o',
       title: '客服',
     },
   ];
@@ -86,6 +84,10 @@
         .list-icon {
           width: 54rpx;
           height: 54rpx;
+          font-size: 48rpx;
+          line-height: 54rpx;
+          text-align: center;
+          color: var(--ui-TC);
         }
       }
 

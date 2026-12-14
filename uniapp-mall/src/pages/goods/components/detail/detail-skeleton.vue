@@ -133,7 +133,7 @@
       }
     }
     .ui-tabbar-box {
-      box-shadow: 0px -6px 10px 0px rgba(51, 51, 51, 0.2);
+      border-top: 1rpx solid var(--ui-Border-card);
     }
 
     .foot {

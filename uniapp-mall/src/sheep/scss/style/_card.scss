@@ -277,7 +277,8 @@
       margin: 20rpx 20rpx 0rpx 20rpx;
       background-color: var(--box-bg);
       position: relative;
-      box-shadow: 0 0 10px rgba(0, 0, 0, 0.1);
+      border: 1rpx solid var(--ui-Border-card);
+      border-radius: $radius-card;
       // display: flex;
       // flex-wrap: wrap;
       .content {

@@ -1,5 +1,5 @@
 {
-  "name": "若依mall",
+  "name": "威勒商城",
   "appid": "__UNI__082C0BA",
   "description": "应用描述",
   "versionName": "1.0.7",
@@ -227,7 +227,7 @@
     "async": {
       "timeout": 20000
     },
-    "title": "若依mall",
+    "title": "威勒商城",
     "optimization": {
       "treeShaking": {
         "enable": true

@@ -127,7 +127,7 @@
 
       <slot name="cart">
         <view class="cart-box ss-flex ss-col-center ss-row-center">
-          <image class="cart-icon" src="/static/img/shop/tabbar/category2.png" mode=""></image>
+          <text class="cicon cicon-cart cart-icon"></text>
         </view>
       </slot>
     </view>
@@ -607,6 +607,9 @@
       .cart-icon {
         width: 30rpx;
         height: 30rpx;
+        font-size: 30rpx;
+        line-height: 30rpx;
+        color: #ffffff;
       }
     }
   }

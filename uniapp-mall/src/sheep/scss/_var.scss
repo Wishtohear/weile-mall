@@ -15,6 +15,7 @@ $grey: #8799a3;
 $brown: #a5673f;
 $black: #484848; //ss-黑
 $golden: #e9b461; //ss-金
+$graphite: #1a1a1a; // 威勒商城主色：石墨黑（黑白灰为主，红/橙仅点缀）
 
 $colors: ();
 $colors: map-merge(
@@ -34,6 +35,7 @@ $colors: map-merge(
     'brown': $brown,
     'black': $black,
     'golden': $golden,
+    'graphite': $graphite,
   ),
   $colors
 );
@@ -94,10 +96,24 @@ $darks: map-merge(
 $border-width: 1rpx !default; // 边框大小
 $border-color: $gray-d !default; // 边框颜色
 
+// 威勒商城设计令牌（见 docs/04-UI视觉与交互规范.md §4）
+$border-card: #ededed !default; // 卡片描边
+$bg-section: #f5f5f5 !default; // 分区/间隔背景
+$text-primary: #1a1a1a !default; // 主文字
+$text-placeholder: #999999 !default; // 占位、未选中 tab
+$color-accent-price: #e1251b !default; // 价格红
+$color-accent-tag: #f5a623 !default; // 案例角标橙
+$color-accent-cta: #8b9e8f !default; // 预约提交按钮（低饱和灰绿）
+$color-brand-dark: #0e0e0e !default; // 品牌 banner 底色
+$space-page: 24rpx !default; // 页面左右内边距
+$space-block: 20rpx !default; // 区块间距
+
 // 圆角
 $radius: 10rpx !default; // 默认圆角大小
 $radius-lg: 40rpx !default; // 大圆角
 $radius-sm: 6rpx !default; // 小圆角
+$radius-card: 16rpx !default; // 卡片圆角（威勒商城）
+$radius-banner: 20rpx !default; // 品牌 banner 圆角
 $round-pill: 1000rpx !default; // 半圆
 
 // 动画过渡

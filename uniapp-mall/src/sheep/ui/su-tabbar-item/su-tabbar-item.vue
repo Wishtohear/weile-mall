@@ -218,8 +218,9 @@
     }
 
     &__text {
-      margin-top: 2px;
-      font-size: 12px;
+      margin-top: 4rpx;
+      font-size: 20rpx;
+      line-height: 1.2;
       color: var(--textSize);
     }
   }

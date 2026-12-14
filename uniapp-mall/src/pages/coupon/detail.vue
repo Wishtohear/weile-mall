@@ -6,11 +6,7 @@
       <view class="detail-wrap ss-p-20">
         <view class="detail-box">
           <view class="tag-box ss-flex ss-col-center ss-row-center">
-            <image
-              class="tag-image"
-              :src="sheep.$url.static('/static/img/shop/app/coupon_icon.png')"
-              mode="aspectFit"
-            ></image>
+            <text class="tag-image cicon cicon-ticket-o"></text>
           </view>
           <view class="top ss-flex-col ss-col-center">
             <view class="title ss-m-t-50 ss-m-b-20 ss-m-x-20">{{ state.coupon.title }}</view>
@@ -232,6 +228,10 @@
         width: 104rpx;
         height: 104rpx;
         border-radius: 50%;
+        font-size: 72rpx;
+        line-height: 104rpx;
+        text-align: center;
+        color: var(--ui-TC);
       }
     }
 

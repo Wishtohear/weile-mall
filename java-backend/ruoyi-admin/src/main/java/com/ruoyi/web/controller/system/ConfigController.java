@@ -23,7 +23,7 @@ public class ConfigController extends BaseController {
         return AjaxResult.success(configService.selectConfigByKey2(configKey));
     }
 
-    @PreAuthorize("@ss.hasAnyRoles(admin)")
+    @PreAuthorize("@ss.hasAnyRoles('admin') or @ss.hasPermi('sys:content:set') or @ss.hasPermi('sys:integral:save')")
     @PostMapping("/addOrUpdate")
     public AjaxResult addOrUpdate(@RequestBody SysConfigVo content) {
         SysConfig config = new SysConfig();

@@ -149,7 +149,7 @@
     padding: 0 34rpx 0 44rpx;
     box-sizing: border-box;
     background: #ffffff;
-    box-shadow: 0px -8rpx 9rpx 0px rgba(#e0e0e0, 0.3);
+    border-top: 1rpx solid var(--ui-Border-card);
 
     .cicon-mobile-o {
       font-size: 30rpx;

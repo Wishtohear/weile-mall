@@ -73,6 +73,57 @@
       }
     },
     {
+      "path": "pages/case/index",
+      "style": {
+        "navigationBarTitleText": "案例展示",
+        "enablePullDownRefresh": true
+      },
+      "meta": {
+        "auth": false,
+        "sync": true,
+        "title": "案例展示",
+        "group": "内容"
+      }
+    },
+    {
+      "path": "pages/case/detail",
+      "style": {
+        "navigationBarTitleText": "案例详情",
+        "navigationStyle": "custom"
+      },
+      "meta": {
+        "auth": false,
+        "sync": true,
+        "title": "案例详情",
+        "group": "内容"
+      }
+    },
+    {
+      "path": "pages/vr/index",
+      "style": {
+        "navigationBarTitleText": "VR演示厅",
+        "navigationStyle": "custom"
+      },
+      "meta": {
+        "auth": false,
+        "sync": true,
+        "title": "VR演示厅",
+        "group": "内容"
+      }
+    },
+    {
+      "path": "pages/product/index",
+      "style": {
+        "navigationBarTitleText": "产品中心"
+      },
+      "meta": {
+        "auth": false,
+        "sync": true,
+        "title": "产品中心",
+        "group": "商品"
+      }
+    },
+    {
       "path": "pages/index/cart",
       "style": {
         "navigationBarTitleText": "购物车"
@@ -427,6 +478,71 @@
             "title": "用户积分",
             "group": "用户中心"
           }
+        },
+        {
+          "path": "qrcode/index",
+          "style": {
+            "navigationBarTitleText": "我的二维码"
+          },
+          "meta": {
+            "auth": false,
+            "sync": true,
+            "title": "我的二维码",
+            "group": "用户中心"
+          }
+        },
+        {
+          "path": "favorite/index",
+          "style": {
+            "navigationBarTitleText": "我的收藏"
+          },
+          "meta": {
+            "auth": true,
+            "sync": true,
+            "title": "我的收藏",
+            "group": "用户中心"
+          }
+        },
+        {
+          "path": "memberApply/index",
+          "style": {
+            "navigationBarTitleText": "会员申请"
+          },
+          "meta": {
+            "auth": true,
+            "sync": true,
+            "title": "会员申请",
+            "group": "用户中心"
+          }
+        }
+      ]
+    },
+    {
+      "root": "pages/appointment",
+      "pages": [
+        {
+          "path": "index",
+          "style": {
+            "navigationBarTitleText": "预约申请"
+          },
+          "meta": {
+            "auth": true,
+            "sync": true,
+            "title": "预约申请",
+            "group": "预约"
+          }
+        },
+        {
+          "path": "my",
+          "style": {
+            "navigationBarTitleText": "我的预约"
+          },
+          "meta": {
+            "auth": true,
+            "sync": true,
+            "title": "我的预约",
+            "group": "预约"
+          }
         }
       ]
     },
@@ -780,7 +896,7 @@
   ],
   "globalStyle": {
     "navigationBarTextStyle": "black",
-    "navigationBarTitleText": "星品购",
+    "navigationBarTitleText": "威勒商城",
     "navigationBarBackgroundColor": "#FFFFFF",
     "backgroundColor": "#FFFFFF",
     "navigationStyle": "custom"
@@ -791,7 +907,13 @@
         "pagePath": "pages/index/index"
       },
       {
-        "pagePath": "pages/index/cart"
+        "pagePath": "pages/case/index"
+      },
+      {
+        "pagePath": "pages/vr/index"
+      },
+      {
+        "pagePath": "pages/product/index"
       },
       {
         "pagePath": "pages/index/user"

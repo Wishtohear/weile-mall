@@ -1,18 +1,18 @@
 // 核心主题样式文件
 @mixin theme-light {
-  // 背景色
+  // 背景色（威勒商城：纯白为主，分区浅灰）
   --ui-BG: #ffffff;
-  --ui-BG-1: #f6f6f6;
+  --ui-BG-1: #f5f5f5;
   --ui-BG-2: #f1f1f1;
   --ui-BG-3: #e8e8e8;
   --ui-BG-4: #e0e0e0;
 
-  // 文本色
-  --ui-TC: #303030;
-  --ui-TC-1: #525252;
-  --ui-TC-2: #777777;
-  --ui-TC-3: #9e9e9e;
-  --ui-TC-4: #c6c6c6;
+  // 文本色（主文字压深到 #1A1A1A）
+  --ui-TC: #1a1a1a;
+  --ui-TC-1: #333333;
+  --ui-TC-2: #666666;
+  --ui-TC-3: #999999;
+  --ui-TC-4: #bbbbbb;
 
   // 模糊
   --ui-Blur: rgba(255, 255, 255, 0.98);
@@ -22,8 +22,9 @@
 
   // 边框
   --ui-Border: rgba(119, 119, 119, 0.25);
+  --ui-Border-card: #ededed;
   --ui-Outline: rgba(0, 0, 0, 0.1);
-  --ui-Line: rgba(119, 119, 119, 0.25);
+  --ui-Line: #eeeeee;
 
   // 透明与阴影
   --ui-Shadow: 0 0.5em 1em rgba(0, 0, 0, 0.15);

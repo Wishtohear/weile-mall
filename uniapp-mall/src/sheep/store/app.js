@@ -64,7 +64,7 @@ const app = defineStore({
     "msg": "初始化",
     "data": {
         "app": {
-            "name": "Shopro",
+            "name": "威勒商城",
             "logo": "\/static\/img\/shop\/logo.png",
             "version": "1.1.13",
             "user_protocol": {
@@ -97,9 +97,14 @@ const app = defineStore({
             ],
             "share": {
                 "methods": [
-                    "poster",
+                    "forward",
                     "link"
                 ],
+                "forwardInfo": {
+                    "title": "威勒商城",
+                    "subtitle": "全空间·饰面系统",
+                    "image": ""
+                },
                 "linkAddress": "https:\/\/mall.ichengle.top\/uni\/#\/",
                 "posterInfo": {
                     "user_bg": "\/static\/img\/shop\/config\/user-poster-bg.png",
@@ -113,24 +118,36 @@ const app = defineStore({
                 "tabbar": {
                     "mode": 1,
                     "layout": 1,
-                    "inactiveColor": "#8C8C8C",
-                    "activeColor": "#FF7A0C",
+                    "inactiveColor": "#999999",
+                    "activeColor": "#1A1A1A",
                     "list": [
                         {
-                            "inactiveIcon": "https://git-open.oss-cn-shenzhen.aliyuncs.com/ruoyi-mall/uniapp/icons/home.png",
-                            "activeIcon": "https://git-open.oss-cn-shenzhen.aliyuncs.com/ruoyi-mall/uniapp/home.gif",
+                            "iconClass": "cicon-home-o",
+                            "activeIconClass": "cicon-home",
                             "url": "\/pages\/index\/index",
                             "text": "首页"
                         },
                         {
-                            "inactiveIcon": "https://git-open.oss-cn-shenzhen.aliyuncs.com/ruoyi-mall/uniapp/icons/cart.png",
-                            "activeIcon": "https://git-open.oss-cn-shenzhen.aliyuncs.com/ruoyi-mall/uniapp/cart.gif",
-                            "url": "\/pages\/index\/cart",
-                            "text": "购物车"
+                            "iconClass": "cicon-grid-o",
+                            "activeIconClass": "cicon-grid",
+                            "url": "\/pages\/case\/index",
+                            "text": "案例展示"
                         },
                         {
-                            "inactiveIcon": "https://git-open.oss-cn-shenzhen.aliyuncs.com/ruoyi-mall/uniapp/icons/my.png",
-                            "activeIcon": "https://git-open.oss-cn-shenzhen.aliyuncs.com/ruoyi-mall/uniapp/my.gif",
+                            "textOnly": true,
+                            "textOnlyText": "VR",
+                            "url": "\/pages\/vr\/index",
+                            "text": "VR演示厅"
+                        },
+                        {
+                            "iconClass": "cicon-book",
+                            "activeIconClass": "cicon-book",
+                            "url": "\/pages\/product\/index",
+                            "text": "产品中心"
+                        },
+                        {
+                            "iconClass": "cicon-my-o",
+                            "activeIconClass": "cicon-my",
                             "url": "\/pages\/index\/user",
                             "text": "我的"
                         }
@@ -165,7 +182,7 @@ const app = defineStore({
                         }
                     ]
                 },
-                "theme": "orange"
+                "theme": "graphite"
             },
             "home": {
                 "data": [
@@ -556,14 +573,14 @@ const app = defineStore({
                 ],
                 "style": {
                     "background": {
-                        "color": "#FF9237",
+                        "color": "#FFFFFF",
                         "src": ""
                     },
                     "navbar": {
                         "mode": "inner",
                         "alwaysShow": 1,
                         "type": "color",
-                        "color": "#EB3924",
+                        "color": "#FFFFFF",
                         "src": "",
                         "list": {
                             "mp": [
@@ -955,8 +972,8 @@ const app = defineStore({
             }
         },
         "chat": {
-            "room_id": "admin",
-            "chat_domain": "https:\/\/api.shopro.sheepjs.com\/chat"
+            "room_id": "weile",
+            "chat_domain": ""
         }
     }
 }
