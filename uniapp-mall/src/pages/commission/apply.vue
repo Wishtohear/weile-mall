@@ -33,7 +33,7 @@
               v-for="(item, index) in state.formList"
               :key="index"
               :label="item.name"
-              :required="true"
+              :required="item.type !== 'image'"
               :label-position="item.type == 'image' ? 'top' : 'left'"
             >
               <uni-easyinput
@@ -150,13 +150,12 @@
       return;
     }
 
+    // S7：后端只落库「真实姓名 / 手机号」，身份证明图片为可选项，
+    // 避免未配置对象存储时上传失败导致无法提交申请。
     const validate = state.formList.every((item) => {
+      if (item.type === 'image') return true;
       if (isEmpty(item.value)) {
-        if (item.type !== 'image') {
-          sheep.$helper.toast(`请填写${item.name}`);
-        } else {
-          sheep.$helper.toast(`请上传${item.name}`);
-        }
+        sheep.$helper.toast(`请填写${item.name}`);
         return false;
       }
       return true;
@@ -229,7 +228,7 @@
     // overflow-y: auto;
 
     .submit-btn {
-      width: 690px;
+      width: 690rpx;
       height: 86rpx;
       border-radius: 43rpx;
     }

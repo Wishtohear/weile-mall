@@ -2,8 +2,7 @@
 <template>
   <view class="menu-box ss-flex-col">
     <view class="header-box">
-      <image class="header-bg" :src="sheep.$url.static('/static/img/shop/commission/title1.png')" />
-      <view class="ss-flex header-title">
+      <view class="header-title">
         <view class="title">功能专区</view>
         <text class="cicon-forward"></text>
       </view>
@@ -13,34 +12,14 @@
         v-for="(item, index) in state.menuList"
         :key="index"
         class="item-box ss-flex-col ss-col-center"
-        @tap="sheep.$router.go(item.path)"
+        @tap="onMenuTap(item)"
       >
-        <image
-          class="menu-icon ss-m-b-10"
-          :src="sheep.$url.static(item.img)"
-          mode="aspectFill"
-        ></image>
-        <view>{{ item.title }}</view>
+        <view class="menu-icon-wrap ss-m-b-10">
+          <text class="menu-icon cicon" :class="item.iconClass"></text>
+        </view>
+        <view class="menu-item-title">{{ item.title }}</view>
       </view>
     </view>
-
-    <!-- <uni-grid :column="4" :showBorder="false" :highlight="false">
-      <uni-grid-item
-        v-for="(item, index) in state.menuList"
-        :index="index"
-        :key="index"
-        @tap="sheep.$router.go(item.path)"
-      >
-        <view class="grid-item-box ss-flex ss-flex-col ss-row-center ss-col-center">
-          <image
-            class="menu-icon ss-m-b-10"
-            :src="sheep.$url.static(item.img)"
-            mode="aspectFill"
-          ></image>
-          <text class="menu-title">{{ item.title }}</text>
-        </view>
-      </uni-grid-item>
-    </uni-grid> -->
   </view>
 </template>
 
@@ -52,43 +31,53 @@
   const state = reactive({
     menuList: [
       {
-        img: '/static/img/shop/commission/commission_icon1.png',
+        iconClass: 'cicon-avatars-o',
         title: '我的团队',
         path: '/pages/commission/team',
       },
       {
-        img: '/static/img/shop/commission/commission_icon2.png',
+        iconClass: 'cicon-record-o',
         title: '佣金明细',
         path: '/pages/user/wallet/commission',
       },
       {
-        img: '/static/img/shop/commission/commission_icon3.png',
+        iconClass: 'cicon-order-o',
         title: '分销订单',
         path: '/pages/commission/order',
       },
       {
-        img: '/static/img/shop/commission/commission_icon4.png',
+        iconClass: 'cicon-ticket-o',
         title: '推广商品',
         path: '/pages/commission/goods',
       },
       {
-        img: '/static/img/shop/commission/commission_icon5.png',
+        iconClass: 'cicon-avatar-o',
         title: '我的资料',
         path: '/pages/commission/apply',
         isAgentFrom: true,
       },
       {
-        img: '/static/img/shop/commission/commission_icon7.png',
+        iconClass: 'cicon-share',
         title: '邀请海报',
         path: 'action:showShareModal',
       },
       {
-        img: '/static/img/shop/commission/commission_icon8.png',
+        iconClass: 'cicon-file-text-o',
         title: '分享记录',
         path: '/pages/commission/share-log',
       },
+      {
+        iconClass: 'cicon-moneybag-o',
+        title: '申请提现',
+        path: '/pages/pay/withdraw',
+      },
     ],
   });
+
+  function onMenuTap(item) {
+    if (!item || !item.path) return;
+    sheep.$router.go(item.path);
+  }
 </script>
 
 <style lang="scss" scoped>
@@ -105,27 +94,28 @@
     width: 690rpx;
     height: 76rpx;
     position: relative;
-    .header-bg {
-      width: 690rpx;
-      height: 76rpx;
-    }
-    .header-title {
-      position: absolute;
-      left: 20rpx;
-      top: 24rpx;
-    }
-    .title {
-      font-size: 28rpx;
-      font-weight: 500;
-      color: #ffffff;
-      line-height: 30rpx;
-    }
-    .cicon-forward {
-      font-size: 30rpx;
-      font-weight: 400;
-      color: #ffffff;
-      line-height: 30rpx;
-    }
+    /* S7 回归：原 title1.png 静态资源缺失，改用渐变标题条 */
+    background: linear-gradient(90deg, #c98b3e 0%, #e3b56b 100%);
+    border-radius: 12rpx 12rpx 0 0;
+  }
+  .header-title {
+    position: absolute;
+    left: 20rpx;
+    top: 24rpx;
+    display: flex;
+    align-items: center;
+  }
+  .title {
+    font-size: 28rpx;
+    font-weight: 500;
+    color: #ffffff;
+    line-height: 30rpx;
+  }
+  .cicon-forward {
+    font-size: 30rpx;
+    font-weight: 400;
+    color: #ffffff;
+    line-height: 30rpx;
   }
 
   .menu-list {
@@ -138,16 +128,26 @@
     margin-bottom: 40rpx;
   }
 
-  .menu-icon {
+  .menu-icon-wrap {
     width: 68rpx;
     height: 68rpx;
     background: #ffffff;
     border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 1rpx solid #f0e2bf;
   }
 
-  .menu-title {
-    font-size: 26rpx;
+  .menu-icon {
+    font-size: 40rpx;
+    color: #a17545;
+    line-height: 40rpx;
+  }
+
+  .menu-item-title {
+    font-size: 24rpx;
     font-weight: 500;
-    color: #ffffff;
+    color: #692e04;
   }
 </style>

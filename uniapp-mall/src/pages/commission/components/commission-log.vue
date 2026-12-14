@@ -2,8 +2,7 @@
 <template>
   <view class="distribution-log-wrap">
     <view class="header-box">
-      <image class="header-bg" :src="sheep.$url.static('/static/img/shop/commission/title2.png')" />
-      <view class="ss-flex header-title">
+      <view class="header-title">
         <view class="title">实时动态</view>
         <text class="cicon-forward"></text>
       </view>
@@ -23,26 +22,14 @@
           <view class="log-item-wrap">
             <view class="log-item ss-flex ss-ellipsis-1 ss-col-center">
               <view class="ss-flex ss-col-center">
-                <image
-                  v-if="item.oper_type === 'user'"
-                  class="log-img"
-                  :src="sheep.$url.cdn(item.oper?.avatar)"
-                  mode="aspectFill"
-                ></image>
-                <image
-                  v-else-if="item.oper_type === 'admin'"
-                  class="log-img"
-                  :src="sheep.$url.static('/static/img/shop/avatar/default_user.png')"
-                  mode="aspectFill"
-                ></image>
-                <image
-                  v-else
-                  class="log-img"
-                  :src="sheep.$url.static('/static/img/shop/avatar/notice.png')"
-                  mode="aspectFill"
-                ></image>
+                <view class="log-img ss-flex ss-row-center ss-col-center">
+                  <text class="cicon-service-fill log-img-icon"></text>
+                </view>
               </view>
-              <view class="log-text ss-ellipsis-1">{{ item.remark }}</view>
+              <view class="log-text ss-ellipsis-1">
+                {{ item.remark }}
+                <text v-if="item.amount" class="log-amount"> +{{ item.amount }}</text>
+              </view>
             </view>
           </view>
           <text class="log-time">{{ dayjs(item.create_time).fromNow() }}</text>
@@ -120,14 +107,15 @@
       width: 690rpx;
       height: 76rpx;
       position: relative;
-      .header-bg {
-        width: 690rpx;
-        height: 76rpx;
-      }
+      /* S7 回归：原 title2.png 静态资源缺失，改用渐变标题条 */
+      background: linear-gradient(90deg, #c98b3e 0%, #e3b56b 100%);
+      border-radius: 12rpx 12rpx 0 0;
       .header-title {
         position: absolute;
         left: 20rpx;
         top: 24rpx;
+        display: flex;
+        align-items: center;
       }
       .title {
         font-size: 28rpx;
@@ -175,6 +163,12 @@
           height: 40rpx;
           border-radius: 50%;
           margin-right: 10rpx;
+          background: #f0e2bf;
+
+          .log-img-icon {
+            font-size: 24rpx;
+            color: #a17545;
+          }
         }
 
         .log-text {
@@ -182,6 +176,10 @@
           font-size: 24rpx;
           font-weight: 500;
           color: #333333;
+
+          .log-amount {
+            color: $red;
+          }
         }
       }
     }

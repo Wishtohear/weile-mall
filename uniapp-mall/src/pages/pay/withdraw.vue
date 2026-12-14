@@ -1,6 +1,5 @@
 <template>
   <s-layout title="申请提现" class="withdraw-wrap" navbar="inner">
-    <!-- <view class="page-bg"></view> -->
     <view
       class="wallet-num-box ss-flex ss-col-center ss-row-between"
       :style="[
@@ -12,13 +11,12 @@
     >
       <view class="">
         <view class="num-title">可提现金额（元）</view>
-        <view class="wallet-num">{{ userInfo.commission }}</view>
+        <view class="wallet-num">{{ availableAmount }}</view>
       </view>
-      <button class="ss-reset-button log-btn" @tap="sheep.$router.go('/pages/pay/withdraw-log')"
-        >提现记录</button
-      >
+      <button class="ss-reset-button log-btn" @tap="goLog">提现记录</button>
     </view>
-    <!-- 提现输入卡片-->
+
+    <!-- 提现输入卡片 -->
     <view class="draw-card">
       <view class="card-title">提现金额</view>
       <view class="input-box ss-flex ss-col-center border-bottom">
@@ -33,24 +31,32 @@
       </view>
       <view class="bank-box ss-flex ss-col-center ss-row-between ss-m-b-30">
         <view class="name">提现至</view>
-        <view class="bank-list ss-flex ss-col-center" @tap="onAccountSelect(true)">
-          <view v-if="!state.accountInfo.type" class="empty-text">请选择提现方式</view>
-          <view v-if="state.accountInfo.type === 'wechat'" class="empty-text">微信零钱</view>
-          <view v-if="state.accountInfo.type === 'alipay'" class="empty-text">支付宝账户</view>
-          <view v-if="state.accountInfo.type === 'bank'" class="empty-text">银行卡转账</view>
-          <text class="cicon-forward"></text>
+        <view class="bank-list ss-flex ss-col-center">
+          <view
+            v-for="it in state.channelList"
+            :key="it.value"
+            class="channel-item"
+            :class="{ active: state.channel === it.value }"
+            @tap="state.channel = it.value"
+          >
+            {{ it.label }}
+          </view>
         </view>
       </view>
-      <view class="bind-box ss-flex ss-col-center ss-row-between" v-if="state.accountInfo.type">
-        <view class="placeholder-text" v-if="state.accountInfo.account_name">
-          {{ state.accountInfo.account_header }}|{{ state.accountInfo.account_name }}
-        </view>
-        <view class="placeholder-text" v-else>暂无提现账户</view>
-        <button class="add-btn ss-reset-button" @tap="onAccountEdit(true)">
-          {{ state.accountInfo.account_name ? '修改' : '添加' }}
-        </button>
+      <view class="bind-box ss-flex ss-col-center ss-row-between">
+        <input
+          class="account-input"
+          v-model="state.accountInfo"
+          :placeholder="accountPlaceholder"
+          placeholder-class="input-placeholder"
+          maxlength="80"
+        />
       </view>
-      <button class="ss-reset-button save-btn ui-BG-Main-Gradient ui-Shadow-Main" @tap="onConfirm">
+      <button
+        class="ss-reset-button save-btn ui-BG-Main-Gradient ui-Shadow-Main"
+        :loading="state.submitting"
+        @tap="onConfirm"
+      >
         确认提现
       </button>
     </view>
@@ -62,146 +68,135 @@
         {{ index + 1 }}.{{ rule }}
       </view>
     </view>
-
-    <!-- 选择提现账户 -->
-    <account-type-select
-      :show="state.accountSelect"
-      @close="onAccountSelect(false)"
-      round="10"
-      v-model="state.accountInfo"
-      :methods="state.rules.methods"
-    />
-    <!-- 编辑账户信息 -->
-    <account-info-modal
-      v-if="state.accountInfo.type"
-      v-model="state.accountInfo"
-      :show="state.accountEdit"
-      @close="onAccountEdit(false)"
-      round="10"
-    />
   </s-layout>
 </template>
 
 <script setup>
+  /**
+   * 申请提现（S6 任务 6.6 / S7 回归修复）
+   *
+   * 后端接口（真实返回结构，见 H5CommissionController）：
+   *   - GET  /h5/withdraw/rules  → AjaxResult.data: { minAmount, availableAmount, feeRate, feeRateText, channels }
+   *   - POST /h5/withdraw/apply  → AjaxResult，body: { amount, channel, accountInfo }
+   *
+   * S7 回归：原页面沿用旧 Shopro 契约（rules.min_amount / accountInfo 账户弹窗调 /user/account），
+   * 后端无 /user/account 接口 → 弹窗永远 404。这里改为直接对接真实接口。
+   */
   import { computed, reactive, onBeforeMount } from 'vue';
   import sheep from '@/sheep';
-  import accountTypeSelect from './components/account-type-select.vue';
-  import accountInfoModal from './components/account-info-modal.vue';
   import { onPageScroll } from '@dcloudio/uni-app';
-  const headerBg = sheep.$url.css('/static/img/shop/user/withdraw_bg.png');
+
   onPageScroll(() => {});
   const statusBarHeight = sheep.$platform.device.statusBarHeight * 2;
-  function filterRules(rules) {
-    let list = [];
-    let str1 = '';
-    if (rules.min_amount > 0) {
-      str1 += `最少 ${rules.min_amount}元; `;
-    }
-    if (rules.max_amount > 0) {
-      str1 += `最多 ${rules.max_amount}元;`;
-    }
-    if (str1 !== '') {
-      list.push('单次提现金额 ' + str1);
-    }
 
-    if (rules.max_num > 0) {
-      list.push(`每${rules.num_unit === 'day' ? '天' : '月'}最多可提现 ${rules.max_num} 次;`);
-    }
-
-    if (rules.charge_rate_format > 0) {
-      list.push(`每次收取提现手续费 ${rules.charge_rate_format}%;`);
-    }
-    list.push(
-      `提现申请后将${rules.auto_arrival ? '自动' : '审核后'}到账, 到账结果请查收对应渠道服务通知;`,
-    );
-    list.push('如有疑问请及时联系客服.');
-
-    return list;
-  }
-
-  const userStore = sheep.$store('user');
-  const userInfo = computed(() => userStore.userInfo);
   const state = reactive({
     amount: '',
-    type: '',
-    accountInfo: {},
-    accountSelect: false,
-    accountEdit: false,
-    rules: {
-      min_amount: 0,
-      max_amount: 0,
-      max_num: 0,
-      num_unit: 0,
-      charge_rate_format: 0,
-      charge_rate: 0,
-      methods: [],
-    },
+    channel: 1,
+    accountInfo: '',
+    submitting: false,
+    availableAmount: 0,
+    minAmount: 10,
+    feeRate: 0.006,
+    feeRateText: '0.6%',
     rulesList: [],
+    channelList: [
+      { label: '微信零钱', value: 1 },
+      { label: '银行卡', value: 2 },
+      { label: '支付宝', value: 3 },
+    ],
   });
 
-  const onAccountEdit = (e) => {
-    state.accountEdit = e;
-  };
+  const availableAmount = computed(() => Number(state.availableAmount || 0).toFixed(2));
 
-  const onAccountSelect = (e) => {
-    state.accountSelect = e;
-  };
+  const accountPlaceholder = computed(() => {
+    if (state.channel === 2) return '请输入开户行 + 银行卡号 + 持卡人';
+    if (state.channel === 3) return '请输入支付宝账号 + 真实姓名';
+    return '请输入微信零钱收款人真实姓名';
+  });
 
-  const onConfirm = async () => {
-    let payload = {
-      money: state.amount,
-      ...state.accountInfo,
-    };
+  function buildRulesList() {
+    const list = [
+      `单次提现金额最低 ${state.minAmount} 元`,
+      `每次收取提现手续费 ${state.feeRateText}（实际到账 = 提现金额 − 手续费）`,
+      '提现申请提交后由平台审核，审核通过后打款',
+      '仅正常状态的分销商可提现，如有疑问请联系客服',
+    ];
+    state.rulesList = list;
+  }
 
-    if (payload.money > userInfo.commission || payload.money <= 0) {
+  async function loadRules() {
+    try {
+      const res = await sheep.$api.pay.withdraw.rules();
+      const { ok, data, msg } = sheep.$helper.unwrap(res);
+      if (!ok || !data) {
+        sheep.$helper.toast(msg || '提现规则加载失败');
+        return;
+      }
+      state.availableAmount = Number(data.availableAmount || 0);
+      state.minAmount = Number(data.minAmount || 10);
+      state.feeRate = Number(data.feeRate || 0.006);
+      state.feeRateText = data.feeRateText || '0.6%';
+      buildRulesList();
+    } catch (e) {
+      sheep.$helper.toast('提现规则加载失败，请稍后重试');
+    }
+  }
+
+  async function onConfirm() {
+    if (state.submitting) return;
+    const amount = Number(state.amount);
+    if (!amount || amount <= 0) {
       sheep.$helper.toast('请输入正确的提现金额');
       return;
     }
-
-    if (!payload.type) {
-      sheep.$helper.toast('请选择提现方式');
+    if (amount < state.minAmount) {
+      sheep.$helper.toast(`提现金额不能低于 ${state.minAmount} 元`);
       return;
     }
-
-    if (!payload.account_name || !payload.account_header || !payload.account_no) {
-      sheep.$helper.toast('请完善您的账户信息');
+    if (amount > Number(state.availableAmount || 0)) {
+      sheep.$helper.toast(`提现金额不能超过可提现余额（当前 ${availableAmount.value} 元）`);
       return;
     }
-
-    if (sheep.$platform.name === 'H5' && payload.type === 'wechat') {
-      sheep.$helper.toast('请使用微信浏览器操作');
+    if (!state.accountInfo || !state.accountInfo.trim()) {
+      sheep.$helper.toast('请填写收款账户信息');
       return;
     }
-
-    let res = await sheep.$api.pay.withdraw.apply(payload);
-    const { ok, msg } = sheep.$helper.unwrap(res);
-    if (ok) {
-      userStore.getInfo();
+    state.submitting = true;
+    try {
+      const res = await sheep.$api.pay.withdraw.apply({
+        amount,
+        channel: state.channel,
+        accountInfo: state.accountInfo.trim(),
+      });
+      const { ok, msg } = sheep.$helper.unwrap(res);
+      if (!ok) {
+        sheep.$helper.toast(msg || '提现申请失败，请稍后重试');
+        return;
+      }
       uni.showModal({
         title: '操作成功',
         content: '您的提现申请已成功提交',
         cancelText: '继续提现',
         confirmText: '查看记录',
-        success: function (res) {
-          res.confirm && sheep.$router.go('/pages/pay/withdraw-log');
+        success: function (r) {
+          state.amount = '';
+          loadRules();
+          if (r.confirm) goLog();
         },
       });
-    } else {
-      sheep.$helper.toast(msg || '提现申请失败，请稍后重试');
-    }
-  };
-
-  async function getWithdrawRules() {
-    let res = await sheep.$api.pay.withdraw.rules();
-    const { ok, data } = sheep.$helper.unwrap(res);
-    if (ok && data) {
-      state.rules = data;
-      state.rulesList = filterRules(state.rules);
+    } catch (e) {
+      sheep.$helper.toast('提现申请失败，请检查网络后重试');
+    } finally {
+      state.submitting = false;
     }
   }
 
+  function goLog() {
+    sheep.$router.go('/pages/pay/withdraw-log');
+  }
+
   onBeforeMount(() => {
-    getWithdrawRules();
+    loadRules();
   });
 </script>
 
@@ -214,7 +209,7 @@
 
   .wallet-num-box {
     padding: 0 40rpx 80rpx;
-    background: var(--ui-BG-Main) v-bind(headerBg) center/750rpx 100% no-repeat;
+    background: linear-gradient(135deg, #2b2b2b 0%, #4a4a4a 100%);
     border-radius: 0 0 5% 5%;
 
     .num-title {
@@ -241,6 +236,7 @@
       font-size: 26rpx;
       font-weight: 500;
       color: $white;
+      background: transparent;
     }
   }
 
@@ -269,66 +265,40 @@
       }
 
       .bank-list {
-        .empty-text {
-          font-size: 28rpx;
-          font-weight: 400;
-          color: $dark-9;
+        .channel-item {
+          margin-left: 16rpx;
+          padding: 0 22rpx;
+          height: 52rpx;
+          line-height: 52rpx;
+          border-radius: 26rpx;
+          background-color: #f5f5f5;
+          font-size: 24rpx;
+          color: #666666;
+
+          &.active {
+            background-color: var(--ui-BG-Main);
+            color: #ffffff;
+          }
         }
-
-        .cicon-forward {
-          color: $dark-9;
-        }
-      }
-
-      .input-box {
-        width: 624rpx;
-        height: 100rpx;
-        margin-bottom: 40rpx;
-
-        .unit {
-          font-size: 48rpx;
-          color: #333;
-          font-weight: 500;
-        }
-
-        .uni-easyinput__placeholder-class {
-          font-size: 30rpx;
-          height: 36rpx;
-        }
-
-        :deep(.uni-easyinput__content-input) {
-          font-size: 48rpx;
-        }
-      }
-
-      .save-btn {
-        width: 616rpx;
-        height: 86rpx;
-        line-height: 86rpx;
-        border-radius: 40rpx;
-        margin-top: 80rpx;
       }
     }
 
     .bind-box {
-      .placeholder-text {
+      .account-input {
+        flex: 1;
+        height: 72rpx;
         font-size: 26rpx;
-        color: $dark-9;
+        color: #333333;
       }
 
-      .add-btn {
-        width: 100rpx;
-        height: 50rpx;
-        border-radius: 25rpx;
-        line-height: 50rpx;
-        font-size: 22rpx;
-        color: var(--ui-BG-Main);
-        background-color: var(--ui-BG-Main-light);
+      .input-placeholder {
+        color: #bbbbbb;
+        font-size: 26rpx;
       }
     }
 
     .input-box {
-      width: 624rpx;
+      width: 100%;
       height: 100rpx;
       margin-bottom: 40rpx;
 
@@ -338,21 +308,18 @@
         font-weight: 500;
       }
 
-      .uni-easyinput__placeholder-class {
-        font-size: 30rpx;
-      }
-
       :deep(.uni-easyinput__content-input) {
         font-size: 48rpx;
       }
     }
 
     .save-btn {
-      width: 616rpx;
+      width: 100%;
       height: 86rpx;
       line-height: 86rpx;
       border-radius: 40rpx;
-      margin-top: 80rpx;
+      margin-top: 60rpx;
+      font-size: 28rpx;
     }
   }
 

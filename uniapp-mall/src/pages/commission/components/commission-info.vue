@@ -35,7 +35,6 @@
 
   const userInfo = computed(() => sheep.$store('user').userInfo);
   const agentInfo = computed(() => sheep.$store('user').agentInfo);
-  const headerBg = sheep.$url.css('/static/img/shop/commission/background.png');
 
   const state = reactive({
     showMoney: false,
@@ -49,7 +48,9 @@
     height: 192rpx;
     margin: -88rpx 20rpx 0 20rpx;
     padding-top: 88rpx;
-    background: v-bind(headerBg) no-repeat;
+    /* S7 回归：原 background.png 静态资源缺失，改用纯色渐变（保留原黄金色调） */
+    background: linear-gradient(120deg, #f2c97d 0%, #f7d598 55%, #fbe6bd 100%);
+    border-radius: 16rpx 16rpx 0 0;
     background-size: 100% 100%;
 
     .head-img-box {

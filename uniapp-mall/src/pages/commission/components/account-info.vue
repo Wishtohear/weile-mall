@@ -21,7 +21,7 @@
           <text class="cicon-play-arrow"></text>
         </view>
       </view>
-      <!-- 收益 -->
+      <!-- 收益（S7：字段改为真实存在的 agentInfo / userInfo 字段，避免恒显示 0.00） -->
       <view class="card-content ss-flex">
         <view class="ss-flex-1 ss-flex-col ss-col-center">
           <view class="item-title">总收益(元)</view>
@@ -30,15 +30,15 @@
           </view>
         </view>
         <view class="ss-flex-1 ss-flex-col ss-col-center">
-          <view class="item-title">我的佣金(元)</view>
+          <view class="item-title">可提现(元)</view>
           <view class="item-detail">
-            {{ state.showMoney ? userInfo.commission || '0.00' : '***' }}
+            {{ state.showMoney ? agentInfo.commission || '0.00' : '***' }}
           </view>
         </view>
         <view class="ss-flex-1 ss-flex-col ss-col-center">
-          <view class="item-title">我的消费(元)</view>
+          <view class="item-title">已结算(元)</view>
           <view class="item-detail">
-            {{ state.showMoney ? userInfo.total_consume || '0.00' : '***' }}
+            {{ state.showMoney ? agentInfo.settled_commission || '0.00' : '***' }}
           </view>
         </view>
       </view>

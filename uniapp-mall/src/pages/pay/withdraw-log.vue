@@ -1,68 +1,53 @@
 <template>
   <s-layout class="widthdraw-log-wrap" title="提现记录">
+    <view v-if="state.loading && state.pagination.data.length === 0" class="loading">
+      <uni-load-more status="loading" :content-text="{ contentrefresh: '加载中…' }" />
+    </view>
+    <s-empty
+      v-else-if="state.error"
+      icon="/static/internet-empty.png"
+      :text="state.error"
+      showAction
+      actionText="重新加载"
+      @clickAction="reload"
+    />
     <!-- 记录卡片 -->
-    <view class="wallet-log-box ss-p-b-30">
-      <view class="log-list" v-for="item in state.pagination.data" :key="item">
+    <view v-else class="wallet-log-box ss-p-b-30">
+      <view class="log-list" v-for="item in state.pagination.data" :key="item.id">
         <view class="head ss-flex ss-col-center ss-row-between">
-          <view class="title">{{
-            item.withdraw_type === 'bank'
-              ? '提现至银行卡'
-              : item.withdraw_type === 'alipay'
-              ? '提现至支付宝'
-              : '提现至微信'
-          }}</view>
-          <view
-            class="num"
-            :class="
-              item.status === -1
-                ? 'danger-color'
-                : item.status === 2
-                ? 'success-color'
-                : 'warning-color'
-            "
-            >{{ item.amount }}元</view
-          >
+          <view class="title">{{ channelText(item.channel) }}</view>
+          <view class="num" :class="statusClass(item.status)">{{ item.amount }}元</view>
         </view>
         <view class="status-box item ss-flex ss-col-center ss-row-between">
           <view class="item-title">申请状态</view>
-          <view
-            class="status-text"
-            :class="
-              item.status === -1
-                ? 'danger-color'
-                : item.status === 2
-                ? 'success-color'
-                : 'warning-color'
-            "
-            >{{ item.status_text }}</view
-          >
+          <view class="status-text" :class="statusClass(item.status)">
+            {{ statusText(item.status) }}
+          </view>
         </view>
         <view class="time-box item ss-flex ss-col-center ss-row-between">
           <text class="item-title">账户信息</text>
-          <view class="time ss-ellipsis-1" v-if="item.withdraw_type === 'bank'"
-            >{{ item.withdraw_info_hidden.开户行 }}[{{ item.withdraw_info_hidden.银行卡号 }}]</view
-          >
-          <view class="time ss-ellipsis-1" v-if="item.withdraw_type === 'alipay'">
-            支付宝[{{ item.withdraw_info_hidden.支付宝账户 }}]
-          </view>
-          <view class="time ss-ellipsis-1" v-if="item.withdraw_type === 'wechat'">微信零钱</view>
+          <view class="time ss-ellipsis-1">{{ item.accountInfo || '--' }}</view>
         </view>
-        <view class="time-box item ss-flex ss-col-center ss-row-between">
-          <text class="item-title">提现单号</text>
-          <view class="time"> {{ item.withdraw_sn }} </view>
+        <view class="time-box item ss-flex ss-col-center ss-row-between" v-if="item.auditRemark">
+          <text class="item-title">审核备注</text>
+          <view class="time ss-ellipsis-1">{{ item.auditRemark }}</view>
+        </view>
+        <view class="time-box item ss-flex ss-col-center ss-row-between" v-if="item.payNo">
+          <text class="item-title">打款单号</text>
+          <view class="time">{{ item.payNo }}</view>
         </view>
         <view class="time-box item ss-flex ss-col-center ss-row-between">
           <text class="item-title">手续费</text>
-          <view class="time">{{ item.charge_fee }}元</view>
+          <view class="time">{{ item.fee }}元（实到 {{ item.realAmount }}元）</view>
         </view>
         <view class="time-box item ss-flex ss-col-center ss-row-between">
           <text class="item-title">申请时间</text>
-          <view class="time"> {{ item.create_time }}</view>
+          <view class="time">{{ item.createTime }}</view>
         </view>
       </view>
     </view>
     <s-empty
-      v-if="state.pagination.total === 0"
+      v-if="!state.loading && !state.error && state.pagination.total === 0"
       icon="/static/comment-empty.png"
       text="暂无提现记录"
     ></s-empty>
@@ -71,6 +56,8 @@
       :status="state.loadStatus"
       :content-text="{
         contentdown: '上拉加载更多',
+        contentrefresh: '加载中…',
+        contentnomore: '没有更多了',
       }"
       @tap="loadmore"
     />
@@ -78,55 +65,101 @@
 </template>
 
 <script setup>
+  /**
+   * 提现记录（S6 任务 6.6 / S7 回归修复）
+   *
+   * 接口：GET /h5/withdraw（Spring Data Page）
+   * 字段：id / amount / fee / realAmount / channel / accountInfo / status /
+   *       auditRemark / payNo / payTime / createTime
+   * 状态：0待审 1已通过(打款中) 2已打款 3拒绝
+   */
   import { reactive } from 'vue';
   import sheep from '@/sheep';
-  import { onLoad, onReachBottom } from '@dcloudio/uni-app';
+  import { onLoad, onShow, onReachBottom } from '@dcloudio/uni-app';
   import _ from 'lodash';
+
+  const PAGE_SIZE = 10;
+
   const state = reactive({
-    currentTab: 0,
+    loading: false,
+    error: '',
     pagination: {
       data: [],
       current_page: 1,
-      total: 1,
+      total: 0,
       last_page: 1,
     },
-    loadStatus: '',
+    loadStatus: 'more',
   });
-  async function getList(page = 1, list_rows = 6) {
-    const res = await sheep.$api.pay.withdraw.list({ list_rows, page });
-    const paged = sheep.$helper.normalizePage(res);
-    if (paged.list.length > 0 || paged.total > 0) {
-      let logList = _.concat(state.pagination.data, paged.list);
+
+  function channelText(channel) {
+    if (Number(channel) === 2) return '提现至银行卡';
+    if (Number(channel) === 3) return '提现至支付宝';
+    return '提现至微信零钱';
+  }
+
+  function statusText(status) {
+    if (Number(status) === 1) return '已通过（打款中）';
+    if (Number(status) === 2) return '已打款';
+    if (Number(status) === 3) return '已拒绝';
+    return '待审核';
+  }
+
+  function statusClass(status) {
+    if (Number(status) === 3) return 'danger-color';
+    if (Number(status) === 2) return 'success-color';
+    return 'warning-color';
+  }
+
+  async function getList(page = 1, reset = false) {
+    if (state.loading) return;
+    state.loading = true;
+    state.error = '';
+    if (reset) {
+      state.pagination = { data: [], current_page: 1, total: 0, last_page: 1 };
+    }
+    try {
+      const res = await sheep.$api.pay.withdraw.list({
+        page: page - 1,
+        size: PAGE_SIZE,
+      });
+      const paged = sheep.$helper.normalizePage(res);
+      const list = reset ? paged.list : _.concat(state.pagination.data, paged.list);
       state.pagination = {
-        data: logList,
+        data: list,
         current_page: paged.currentPage,
         total: paged.total,
         last_page: paged.lastPage,
       };
-      if (state.pagination.current_page < state.pagination.last_page) {
-        state.loadStatus = 'more';
-      } else {
-        state.loadStatus = 'noMore';
-      }
-    } else {
-      state.loadStatus = 'noMore';
+      state.loadStatus = state.pagination.current_page < state.pagination.last_page ? 'more' : 'noMore';
+    } catch (e) {
+      state.error = '提现记录加载失败，请重试';
+    } finally {
+      state.loading = false;
     }
   }
-  // 加载更多
+
+  function reload() {
+    getList(1, true);
+  }
+
   function loadmore() {
-    if (state.loadStatus !== 'noMore') {
-      getList(state.pagination.current_page + 1);
-    }
+    if (state.loadStatus !== 'more') return;
+    getList(state.pagination.current_page + 1);
   }
-  onLoad(() => {
-    getList();
+
+  onLoad(() => getList(1, true));
+  onShow(() => {
+    if (state.pagination.data.length > 0) getList(1, true);
   });
-  onReachBottom(() => {
-    loadmore();
-  });
+  onReachBottom(() => loadmore());
 </script>
 
 <style lang="scss" scoped>
+  .loading {
+    padding-top: 120rpx;
+  }
+
   // 记录卡片
   .log-list {
     min-height: 213rpx;
@@ -155,12 +188,6 @@
     .item {
       padding: 0 30rpx 10rpx;
 
-      .item-icon {
-        color: $gray-d;
-        font-size: 36rpx;
-        margin-right: 8rpx;
-      }
-
       .item-title {
         width: 180rpx;
         font-size: 24rpx;
@@ -176,7 +203,9 @@
       .time {
         font-size: 24rpx;
         font-weight: 400;
-        color: #c0c0c0;
+        color: #999999;
+        text-align: right;
+        max-width: 440rpx;
       }
     }
   }

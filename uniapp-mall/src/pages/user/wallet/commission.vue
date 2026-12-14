@@ -1,459 +1,232 @@
 <template>
-  <s-layout class="wallet-wrap" title="消费金">
-    <!-- 钱包卡片 -->
+  <s-layout class="wallet-wrap" title="佣金明细">
+    <!-- 汇总卡片 -->
     <view class="header-box ss-flex ss-row-center ss-col-center">
-      <view class="card-box ui-BG-Main ui-Shadow-Main">
+      <view class="card-box summary-card">
         <view class="card-head ss-flex ss-col-center">
-          <view class="card-title ss-m-r-10">我的消费金</view>
-          <view
-            @tap="state.showMoney = !state.showMoney"
-            class="ss-eye-icon"
-            :class="state.showMoney ? 'cicon-eye' : 'cicon-eye-off'"
-          ></view>
+          <view class="card-title ss-m-r-10">可提现佣金（元）</view>
         </view>
-        <view class="ss-flex ss-row-between ss-col-center ss-m-t-30">
-          <view class="money-num">{{ state.showMoney ? userInfo.commission : '*****' }}</view>
-<!--          <view class="ss-flex">-->
-<!--            <view class="ss-m-r-20">-->
-<!--              <button-->
-<!--                class="ss-reset-button withdraw-btn"-->
-<!--                @tap="sheep.$router.go('/pages/pay/withdraw')"-->
-<!--              >-->
-<!--                提现-->
-<!--              </button>-->
-<!--            </view>-->
-<!--          </view>-->
-        </view>
-
-        <view class="ss-flex">
-          <view class="loading-money">
-            <view class="loading-money-title">可使用</view>
-            <view class="loading-money-num">{{
-                state.showMoney ? userInfo.commission || '0.00' : '*****'
-              }}</view>
+        <view class="money-num">{{ availableAmount }}</view>
+        <view class="ss-flex ss-m-t-30">
+          <view class="summary-item">
+            <view class="summary-title">累计佣金</view>
+            <view class="summary-num">{{ agentInfo.total_income || '0.00' }}</view>
           </view>
-          <view class="loading-money ss-m-l-100">
-            <view class="loading-money-title">待结算</view>
-            <view class="loading-money-num">{{
-              state.showMoney ? agentInfo.pending_reward || '0.00' : '*****'
-            }}</view>
+          <view class="summary-item ss-m-l-60">
+            <view class="summary-title">冻结中</view>
+            <view class="summary-num">{{ agentInfo.frozen_commission || '0.00' }}</view>
           </view>
-          <view class="loading-money ss-m-l-100">
-            <view class="loading-money-title">已冻结</view>
-            <view class="loading-money-num">{{
-                state.showMoney ? userInfo.commission || '0.00' : '*****'
-              }}</view>
+          <view class="summary-item ss-m-l-60">
+            <view class="summary-title">已结算</view>
+            <view class="summary-num">{{ agentInfo.settled_commission || '0.00' }}</view>
           </view>
         </view>
+        <button class="ss-reset-button withdraw-btn ss-m-t-30" @tap="goWithdraw">申请提现</button>
       </view>
     </view>
-    <su-sticky>
-      <!-- 统计 -->
-      <view class="filter-box ss-p-x-30 ss-flex ss-col-center ss-row-between">
-        <uni-datetime-picker
-          v-model="state.data"
-          type="daterange"
-          @change="onChangeTime"
-          :end="state.today"
-        >
-          <button class="ss-reset-button date-btn">
-            <text>{{ dateFilterText }}</text>
-            <text class="cicon-drop-down ss-seldate-icon"></text>
-          </button>
-        </uni-datetime-picker>
 
-        <view class="total-box">
-          <view class="ss-m-b-10">总收入￥{{ state.pagination.income.toFixed(2) }}</view>
-          <view>总支出￥{{ (-state.pagination.expense).toFixed(2) }}</view>
-        </view>
-      </view>
-      <su-tabs
-        :list="tabMaps"
-        @change="onChangeTab"
-        :scrollable="false"
-        :current="state.currentTab"
-      ></su-tabs>
-    </su-sticky>
+    <!-- 记录列表 -->
+    <view v-if="state.loading && state.list.length === 0" class="loading">
+      <uni-load-more status="loading" :content-text="{ contentrefresh: '加载中…' }" />
+    </view>
     <s-empty
-      v-if="state.pagination.total === 0"
+      v-else-if="state.error"
+      icon="/static/internet-empty.png"
+      :text="state.error"
+      showAction
+      actionText="重新加载"
+      @clickAction="reload"
+    />
+    <s-empty
+      v-else-if="state.list.length === 0"
       icon="/static/data-empty.png"
-      text="暂无数据"
-    ></s-empty>
-    <!-- 转余额弹框 -->
-    <su-popup
-      :show="state.showModal"
-      type="bottom"
-      round="20"
-      @close="state.showModal = false"
-      showClose
-    >
-      <view class="ss-p-x-20 ss-p-y-30">
-        <view class="model-title ss-m-b-30 ss-m-l-20">转余额</view>
-        <view class="model-subtitle ss-m-b-100 ss-m-l-20">将您的佣金转到余额中继续消费</view>
-        <view class="input-box ss-flex ss-col-center border-bottom ss-m-b-70 ss-m-x-20">
-          <view class="unit">￥</view>
-          <uni-easyinput
-            :inputBorder="false"
-            class="ss-flex-1 ss-p-l-10"
-            v-model="state.amount"
-            type="number"
-            placeholder="请输入提现金额"
-          />
-        </view>
-        <button
-          class="ss-reset-button model-btn ui-BG-Main-Gradient ui-Shadow-Main"
-          @tap="onConfirm"
-        >
-          确定
-        </button>
-      </view>
-    </su-popup>
-    <!-- 钱包记录 -->
-    <view v-if="state.pagination.total > 0">
-      <view
-        class="wallet-list ss-flex border-bottom"
-        v-for="item in state.pagination.data"
-        :key="item.id"
-      >
+      text="暂无佣金记录"
+    />
+    <view v-else>
+      <view class="wallet-list ss-flex" v-for="item in state.list" :key="item.id">
         <view class="list-content">
-          <view class="title-box ss-flex ss-row-between ss-m-b-20">
-            <text class="title ss-line-1"
-              >{{ item.event_text }}{{ item.memo ? '-' + item.memo : '' }}</text
-            >
+          <view class="title-box ss-flex ss-row-between ss-m-b-10">
+            <text class="title ss-line-1">{{ item.remark || item.status_text || '佣金记录' }}</text>
             <view class="money">
-              <text v-if="item.amount >= 0" class="add">+{{ item.amount }}</text>
-              <text v-else class="minus">{{ item.amount }}</text>
+              <text class="add">+{{ item.amount }}</text>
             </view>
           </view>
-          <text class="time">{{ item.create_time }}</text>
+          <view class="title-box ss-flex ss-row-between">
+            <text class="time">{{ item.create_time }}</text>
+            <text class="status-text">{{ item.status_text }}</text>
+          </view>
         </view>
       </view>
+      <uni-load-more
+        :status="state.loadStatus"
+        :content-text="{
+          contentdown: '上拉加载更多',
+          contentrefresh: '加载中…',
+          contentnomore: '没有更多了',
+        }"
+        @tap="loadmore"
+      />
     </view>
-
-    <!-- <u-gap></u-gap> -->
-    <uni-load-more
-      v-if="state.pagination.total > 0"
-      :status="state.loadStatus"
-      :content-text="{
-        contentdown: '上拉加载更多',
-      }"
-    />
   </s-layout>
 </template>
 
 <script setup>
+  /**
+   * 佣金明细（S7 回归修复）
+   *
+   * 后端接口（真实）：
+   *   - GET /h5/commission/log   佣金流水（remark / amount / status_text / create_time）
+   *   - GET /h5/commission/agent 汇总（total_income / frozen_commission / settled_commission / commission）
+   *
+   * S7 回归：原页面调 /user/api/walletLog（后端不存在 → 404），改为接真实佣金流水接口。
+   */
   import { computed, reactive } from 'vue';
-  import { onLoad, onReachBottom } from '@dcloudio/uni-app';
+  import { onLoad, onShow, onReachBottom } from '@dcloudio/uni-app';
   import sheep from '@/sheep';
-  import dayjs from 'dayjs';
-  import _ from 'lodash';
 
-  const headerBg = sheep.$url.css('/static/img/shop/user/wallet_card_bg.png');
+  const PAGE_SIZE = 10;
 
-  // 数据
-  const pagination = {
-    data: [],
-    current_page: 1,
-    total: 1,
-    last_page: 1,
-    expense: 0,
-    income: 0,
-  };
   const state = reactive({
-    showMoney: false,
-    date: [],
-    currentTab: 0,
-    pagination,
-    loadStatus: '',
-    showModal: false,
-    today: '',
+    loading: false,
+    error: '',
+    list: [],
+    page: 0,
+    totalPages: 0,
+    loadStatus: 'more',
   });
 
-  const tabMaps = [
-    {
-      name: '全部',
-      value: 'all',
-    },
-    {
-      name: '收入',
-      value: 'income',
-    },
-    {
-      name: '支出',
-      value: 'expense',
-    },
-  ];
-  const userInfo = computed(() => sheep.$store('user').userInfo);
+  const agentInfo = computed(() => sheep.$store('user').agentInfo || {});
+  const availableAmount = computed(() => {
+    const v = agentInfo.value.commission;
+    return Number(v === undefined || v === null ? 0 : v).toFixed(2);
+  });
 
-  const agentInfo = computed(() => sheep.$store('user').agentInfo);
-
-  const dateFilterText = computed(() => {
-    if (state.date[0] === state.date[1]) {
-      return state.date[0];
-    } else {
-      return state.date.join('~');
+  async function loadList(reset = false) {
+    if (state.loading) return;
+    state.loading = true;
+    state.error = '';
+    if (reset) {
+      state.page = 0;
+      state.list = [];
     }
-  });
-
-  async function getLogList(page = 1, list_rows = 8) {
-    state.loadStatus = 'loading';
-    let res = await sheep.$api.user.wallet.log({
-      type: 'commission',
-      tab: tabMaps[state.currentTab].value,
-      list_rows,
-      page,
-      date: appendTimeHMS(state.date),
-    });
-    if (res.error === 0) {
-      let list = _.concat(state.pagination.data, res.data.list.data);
-      state.pagination = {
-        ...res.data.list,
-        data: list,
-        income: res.data.income,
-        expense: res.data.expense,
-      };
-      if (state.pagination.current_page < state.pagination.last_page) {
-        state.loadStatus = 'more';
-      } else {
-        state.loadStatus = 'noMore';
-      }
+    try {
+      const res = await sheep.$api.commission.log({
+        page: state.page,
+        size: PAGE_SIZE,
+      });
+      const paged = sheep.$helper.normalizePage(res);
+      state.list = reset ? paged.list : state.list.concat(paged.list);
+      state.totalPages = paged.lastPage;
+      state.loadStatus = state.page + 1 < state.totalPages ? 'more' : 'noMore';
+    } catch (e) {
+      state.error = '佣金明细加载失败，请重试';
+    } finally {
+      state.loading = false;
     }
   }
 
-  function onChangeTab(e) {
-    state.pagination = pagination;
-    state.currentTab = e.index;
-    getLogList();
+  function reload() {
+    loadList(true);
   }
 
-  function onChangeTime(e) {
-    state.date[0] = e[0];
-    state.date[1] = e[e.length - 1];
-    state.pagination = pagination;
-    getLogList();
+  function loadmore() {
+    if (state.loadStatus !== 'more' || state.loading) return;
+    state.page += 1;
+    loadList();
   }
 
-  function appendTimeHMS(arr) {
-    return [arr[0] + ' 00:00:00', arr[1] + ' 23:59:59'];
+  function goWithdraw() {
+    sheep.$router.go('/pages/pay/withdraw');
   }
 
-  // 确认操作
-  async function onConfirm() {
-    if (state.amount <= 0) {
-      sheep.$helper.toast('请输入正确的金额');
-      return;
-    }
-    uni.showModal({
-      title: '提示',
-      content: '确认把您的佣金转入到余额钱包中？',
-      success: async function (res) {
-        if (res.confirm) {
-          const { error } = await sheep.$api.commission.transfer({
-            amount: state.amount,
-          });
-          if (error === 0) {
-            state.showModal = false;
-            sheep.$store('user').getInfo();
-            onChangeTab({ index: 0 });
-          }
-        }
-      },
-    });
-  }
-  async function getAgentInfo() {
-    const { code, data } = await sheep.$store('user').getAgentInfo();
-  }
-  onLoad(async (options) => {
-    state.today = dayjs().format('YYYY-MM-DD');
-    state.date = [state.today, state.today];
-    getLogList();
-    getAgentInfo();
+  onLoad(() => {
+    loadList(true);
+    sheep.$store('user').getAgentInfo();
   });
 
-  onReachBottom(() => {
-    if (state.loadStatus !== 'noMore') {
-      getLogList(state.pagination.current_page + 1);
-    }
+  onShow(() => {
+    sheep.$store('user').getAgentInfo();
   });
+
+  onReachBottom(() => loadmore());
 </script>
 
 <style lang="scss" scoped>
-  // 钱包
+  .loading {
+    padding-top: 120rpx;
+  }
+
   .header-box {
-    background-color: $white;
+    background-color: #ffffff;
     padding: 30rpx;
 
     .card-box {
       width: 100%;
-      min-height: 300rpx;
       padding: 40rpx;
-      background-size: 100% 100%;
       border-radius: 30rpx;
-      overflow: hidden;
-      position: relative;
-      z-index: 1;
       box-sizing: border-box;
-
-      &::after {
-        content: '';
-        display: block;
-        width: 100%;
-        height: 100%;
-        z-index: 2;
-        position: absolute;
-        top: 0;
-        left: 0;
-        background: v-bind(headerBg) no-repeat;
-        pointer-events: none;
-      }
-
-      .card-head {
-        color: $white;
-        font-size: 24rpx;
-      }
-
-      .ss-eye-icon {
-        font-size: 40rpx;
-        color: $white;
-      }
-
-      .money-num {
-        font-size: 40rpx;
-        line-height: normal;
-        font-weight: 500;
-        color: $white;
-        font-family: OPPOSANS;
-      }
-
-      .reduce-num {
-        font-size: 26rpx;
-        font-weight: 400;
-        color: $white;
-      }
-
-      .withdraw-btn {
-        width: 120rpx;
-        height: 60rpx;
-        line-height: 60rpx;
-        border-radius: 30px;
-        font-size: 24rpx;
-        font-weight: 500;
-        background-color: $white;
-        color: var(--ui-BG-Main);
-      }
-
-      .balance-btn {
-        width: 120rpx;
-        height: 60rpx;
-        line-height: 60rpx;
-        border-radius: 30px;
-        font-size: 24rpx;
-        font-weight: 500;
-        color: $white;
-        border: 1px solid $white;
-      }
-    }
-  }
-
-  .loading-money {
-    margin-top: 56rpx;
-    .loading-money-title {
-      font-size: 24rpx;
-      font-weight: 400;
+      background: linear-gradient(135deg, #2b2b2b 0%, #4a4a4a 100%);
       color: #ffffff;
-      line-height: normal;
-      margin-bottom: 30rpx;
     }
 
-    .loading-money-num {
-      font-size: 30rpx;
+    .card-head {
+      color: #ffffff;
+      font-size: 24rpx;
+    }
+
+    .money-num {
+      margin-top: 20rpx;
+      font-size: 56rpx;
+      font-weight: 600;
+      color: #ffffff;
       font-family: OPPOSANS;
-      font-weight: 500;
-      color: #fefefe;
     }
-  }
 
-  // 筛选
+    .summary-title {
+      font-size: 22rpx;
+      color: rgba(255, 255, 255, 0.7);
+      margin-bottom: 12rpx;
+    }
 
-  .filter-box {
-    height: 120rpx;
-    padding: 0 30rpx;
-    background-color: $bg-page;
+    .summary-num {
+      font-size: 28rpx;
+      font-weight: 500;
+      color: #ffffff;
+    }
 
-    .total-box {
+    .withdraw-btn {
+      width: 200rpx;
+      height: 60rpx;
+      line-height: 60rpx;
+      border-radius: 30rpx;
       font-size: 24rpx;
       font-weight: 500;
-      color: $dark-9;
-    }
-
-    .date-btn {
-      background-color: $white;
-      line-height: 54rpx;
-      border-radius: 27rpx;
-      padding: 0 20rpx;
-      font-size: 24rpx;
-      font-weight: 500;
-      color: $dark-6;
-
-      .ss-seldate-icon {
-        font-size: 50rpx;
-        color: $dark-9;
-      }
+      background-color: #ffffff;
+      color: #1a1a1a;
     }
   }
 
-  // tab
-  .wallet-tab-card {
-    .tab-item {
-      height: 80rpx;
-      position: relative;
-
-      .tab-title {
-        font-size: 30rpx;
-      }
-
-      .cur-tab-title {
-        font-weight: $font-weight-bold;
-      }
-
-      .tab-line {
-        width: 60rpx;
-        height: 6rpx;
-        border-radius: 6rpx;
-        position: absolute;
-        left: 50%;
-        transform: translateX(-50%);
-        bottom: 2rpx;
-        background-color: var(--ui-BG-Main);
-      }
-    }
-  }
-
-  // 钱包记录
   .wallet-list {
-    padding: 30rpx;
-    background-color: #ffff;
-
-    .head-img {
-      width: 70rpx;
-      height: 70rpx;
-      border-radius: 50%;
-      background: $gray-c;
-    }
+    padding: 26rpx 30rpx;
+    background-color: #ffffff;
+    border-bottom: 1rpx solid #f5f5f5;
 
     .list-content {
-      justify-content: space-between;
-      align-items: flex-start;
       flex: 1;
 
       .title {
         font-size: 28rpx;
-        color: $dark-3;
-        width: 400rpx;
+        color: #333333;
+        width: 440rpx;
       }
 
       .time {
-        color: $gray-c;
+        color: #999999;
+        font-size: 22rpx;
+      }
+
+      .status-text {
+        color: var(--ui-BG-Main);
         font-size: 22rpx;
       }
     }
@@ -464,50 +237,8 @@
       font-family: OPPOSANS;
 
       .add {
-        color: var(--ui-BG-Main);
+        color: #e1251b;
       }
-
-      .minus {
-        color: $dark-3;
-      }
-    }
-  }
-
-  .model-title {
-    font-size: 36rpx;
-    font-weight: bold;
-    color: #333333;
-  }
-
-  .model-subtitle {
-    font-size: 26rpx;
-    color: #c2c7cf;
-  }
-
-  .model-btn {
-    width: 100%;
-    height: 80rpx;
-    border-radius: 40rpx;
-    font-size: 28rpx;
-    font-weight: 500;
-    color: #ffffff;
-    line-height: normal;
-  }
-
-  .input-box {
-    height: 100rpx;
-
-    .unit {
-      font-size: 48rpx;
-      color: #333;
-      font-weight: 500;
-      line-height: normal;
-    }
-
-    .uni-easyinput__placeholder-class {
-      font-size: 30rpx;
-      height: 40rpx;
-      line-height: normal;
     }
   }
 </style>

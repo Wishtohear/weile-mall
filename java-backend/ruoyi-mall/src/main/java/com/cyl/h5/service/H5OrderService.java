@@ -124,6 +124,9 @@ public class H5OrderService {
     private IntegralHistoryService integralHistoryService;
 
     @Autowired
+    private com.cyl.manager.mkt.service.DistributionService distributionService;
+
+    @Autowired
     private MemberCouponService memberCouponService;
 
     @Transactional
@@ -452,6 +455,9 @@ public class H5OrderService {
             optHistory.setCreateTime(optDate);
             optHistory.setUpdateTime(optDate);
             orderOperateHistoryMapper.insert(optHistory);
+            // S6 任务 6.4：订单完成 → 按规则生成一级佣金流水（待结算，幂等）
+            distributionService.createCommissionForOrder(
+                    order.getMemberId(), order.getId(), order.getOrderSn(), order.getPayAmount());
         });
     }
 
@@ -492,6 +498,9 @@ public class H5OrderService {
         optHistory.setUpdateBy(order.getMemberId());
         optHistory.setUpdateTime(optDate);
         orderOperateHistoryMapper.insert(optHistory);
+        // S6 任务 6.4：订单完成 → 生成一级佣金流水（待结算，幂等）
+        distributionService.createCommissionForOrder(
+                order.getMemberId(), order.getId(), order.getOrderSn(), order.getPayAmount());
         return order.getOrderSn();
     }
 

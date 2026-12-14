@@ -10,11 +10,9 @@
   >
     <view class="notice-box">
       <view class="img-wrap">
-        <image
-          class="notice-img"
-          :src="sheep.$url.static(state.event.image)"
-          mode="aspectFill"
-        ></image>
+        <view class="notice-icon">
+          <text class="cicon" :class="state.event.iconClass || 'cicon-info-o'"></text>
+        </view>
       </view>
       <view class="notice-title">{{ state.event.title }}</view>
       <view class="notice-detail">{{ state.event.subtitle }}</view>
@@ -50,7 +48,11 @@
     (error) => {
       if (error !== 0 && error !== 100) {
         state.event = eventMap[error];
-        state.show = true;
+        if (state.event) {
+          state.show = true;
+        }
+      } else {
+        state.show = false;
       }
     },
   );
@@ -77,7 +79,7 @@
   const eventMap = {
     // 关闭
     101: {
-      image: '/static/img/shop/commission/close.png',
+      iconClass: 'cicon-close-round-o',
       title: '分销中心已关闭',
       subtitle: '该功能暂不可用',
       button: '知道了',
@@ -85,7 +87,7 @@
     },
     // 禁用
     102: {
-      image: '/static/img/shop/commission/forbidden.png',
+      iconClass: 'cicon-lock',
       title: '账户已被禁用',
       subtitle: '该功能暂不可用',
       button: '知道了',
@@ -93,7 +95,7 @@
     },
     // 补充信息
     103: {
-      image: '/static/img/shop/commission/apply.png',
+      iconClass: 'cicon-avatar-o',
       title: '待完善信息',
       subtitle: '请补充您的信息后提交审核',
       button: '完善信息',
@@ -101,7 +103,7 @@
     },
     // 审核中
     104: {
-      image: '/static/img/shop/commission/pending.png',
+      iconClass: 'cicon-info-o',
       title: '正在审核中',
       subtitle: '请耐心等候结果',
       button: '知道了',
@@ -109,7 +111,7 @@
     },
     // 重新提交
     105: {
-      image: '/static/img/shop/commission/reject.png',
+      iconClass: 'cicon-close-round-o',
       title: '抱歉!您的申请信息未通过',
       subtitle: '请尝试修改后重新提交',
       button: '重新申请',
@@ -117,7 +119,7 @@
     },
     // 直接重新申请
     106: {
-      image: '/static/img/shop/commission/reject.png',
+      iconClass: 'cicon-close-round-o',
       title: '抱歉!您的申请未通过',
       subtitle: '请尝试重新申请',
       button: '重新申请',
@@ -125,11 +127,11 @@
     },
     // 冻结
     107: {
-      image: '/static/img/shop/commission/freeze.png',
+      iconClass: 'cicon-lock',
       title: '抱歉!您的账户已被冻结',
       subtitle: '如有疑问请联系客服',
       button: '联系客服',
-      action: 'chat',
+      action: 'back',
     },
   };
 </script>
@@ -148,9 +150,14 @@
     border-radius: 20rpx;
     .img-wrap {
       margin-bottom: 50rpx;
-      .notice-img {
+      .notice-icon {
         width: 180rpx;
         height: 170rpx;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 130rpx;
+        color: #c98b3e;
       }
     }
     .notice-title {

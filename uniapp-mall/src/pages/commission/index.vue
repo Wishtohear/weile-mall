@@ -47,7 +47,26 @@
     if (error !== 0) {
       state.error = error;
       state.errorData = data;
+      return;
     }
+    // S6 任务 6.2：根据分销商状态给出引导弹窗（未申请/待审/冻结/拒绝）
+    // 后端 `status`：-1未申请 0待审 1正常 2冻结 3拒绝
+    const status = data && data.status !== undefined && data.status !== null ? Number(data.status) : 1;
+    if (status === 1) {
+      state.error = 0;
+      state.errorData = {};
+      return;
+    }
+    if (status === -1) {
+      state.error = 103; // 待完善信息 → 按钮去「申请」页
+    } else if (status === 0) {
+      state.error = 104; // 正在审核中
+    } else if (status === 2) {
+      state.error = 107; // 已冻结
+    } else if (status === 3) {
+      state.error = 105; // 被拒绝 → 去「重新申请」
+    }
+    state.errorData = data || {};
   }
   onShow(() => {
     getAgentInfo();

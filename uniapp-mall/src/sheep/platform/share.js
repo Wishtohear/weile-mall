@@ -91,12 +91,10 @@ const buildSpmQuery = (params) => {
 };
 
 // 页面类型 -> 落地页面路径（与 decryptSpm 的反解表保持一致）
+// S7：拼团/秒杀等未开放页面不再作为分享落地页，统一回落到首页
 const pagePathMap = {
   '1': '/pages/index/index',
   '2': '/pages/goods/index',
-  '3': '/pages/goods/groupon',
-  '4': '/pages/goods/seckill',
-  '5': '/pages/activity/groupon/detail',
 };
 
 // 构造页面分享参数
@@ -120,7 +118,8 @@ const buildSpmLink = (query, linkAddress = '') => {
 };
 
 // 解析Spm
-const decryptSpm = (spm) => {
+// options.skipRedirect=true 时只记录分享/绑定关系，不再二次跳转（页面自己已带 spm 参数进入）
+const decryptSpm = (spm, options = {}) => {
   const user = $store('user');
   let shareParamsArray = spm.split('.');
   let shareParams = {
@@ -146,29 +145,16 @@ const decryptSpm = (spm) => {
       };
       break;
     case '3':
-      // 拼团商品
-      shareParams.page = '/pages/goods/groupon';
-      query = shareParamsArray[2].split(',');
-      shareParams.query = {
-        id: query[0],
-        activity_id: query[1],
-      };
+      // 拼团商品（S7：页面保留但不再作为入口，落地首页）
+      shareParams.page = '/pages/index/index';
       break;
     case '4':
-      // 秒杀商品
-      shareParams.page = '/pages/goods/seckill';
-      query = shareParamsArray[2].split(',');
-      shareParams.query = {
-        id: query[0],
-        activity_id: query[1],
-      };
+      // 秒杀商品（S7：页面保留但不再作为入口，落地首页）
+      shareParams.page = '/pages/index/index';
       break;
     case '5':
-      // 参与拼团
-      shareParams.page = '/pages/activity/groupon/detail';
-      shareParams.query = {
-        id: shareParamsArray[2],
-      };
+      // 参与拼团（S7：页面保留但不再作为入口，落地首页）
+      shareParams.page = '/pages/index/index';
       break;
   }
   shareParams.platform = platformMap[shareParamsArray[3] - 1];
@@ -183,6 +169,9 @@ const decryptSpm = (spm) => {
     }
   }
 
+  if (options.skipRedirect) {
+    return shareParams;
+  }
   if (shareParams.page !== '/pages/index/index') {
     $router.go(shareParams.page, shareParams.query);
   }

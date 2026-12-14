@@ -4,8 +4,7 @@
     type="bottom"
     round="10"
     :isMaskClick="false"
-    :backgroundImage="sheep.$url.css('/static/img/shop/commission/become-agent.png')"
-    @close="show = false"
+    @close="state.show = false"
     backgroundColor="var(--ui-BG-Main)"
   >
     <view class="model-box ss-flex ss-row-center">
@@ -29,7 +28,6 @@
           <s-goods-item
             title="累计消费满"
             price=""
-            :img="sheep.$url.static('/static/img/shop/commission/consume.png')"
             v-else-if="errorData.type === 'consume'"
           >
             <template #groupon>

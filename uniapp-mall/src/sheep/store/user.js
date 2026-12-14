@@ -87,10 +87,11 @@ const user = defineStore({
       this.numData = res || {}
     },
 
-    // 添加分享记录
+    // 添加分享记录（S6 埋点：成功即清除本地待上报记录，避免重复上报）
     async addShareLog(params) {
-      const { error } = await userApi.addShareLog(params);
-      if (error === 0) uni.removeStorageSync('shareLog');
+      const res = await userApi.addShareLog(params);
+      const { ok } = $helper.unwrap(res);
+      if (ok) uni.removeStorageSync('shareLog');
     },
 
     // 设置token

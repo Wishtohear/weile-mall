@@ -146,22 +146,26 @@ export default {
       },
     }),
 
-  // 添加分享记录
+  // 添加分享记录（S6：路径改为 /h5/share/add，后端会同时绑定上下级 spread_uid）
   addShareLog: (data) =>
     request({
-      url: 'share/add',
+      url: '/h5/share/add',
       method: 'POST',
       data,
       custom: {
         showError: false,
+        showLoading: false,
       },
     }),
   share: {
     list: (params) =>
       request({
-        url: 'share/list',
+        url: '/h5/share/list',
         method: 'GET',
         params,
+        custom: {
+          showLoading: false,
+        },
       }),
   },
   // 账号登出
