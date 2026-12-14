@@ -1,163 +1,99 @@
 <template>
   <s-layout class="chat-wrap" title="客服" navbar="inner">
-    <div class="status">
-      {{ socketState.isConnect ? customerServiceInfo.title : '网络已断开，请检查网络后刷新重试' }}
-    </div>
-    <div class="page-bg" :style="{ height: sys_navBar + 'px' }"></div>
+    <view class="status">
+      {{ state.connected ? '威勒商城客服 · 在线' : '网络异常，正在重连…' }}
+    </view>
+    <view class="page-bg" :style="{ height: sys_navBar + 'px' }"></view>
     <view class="chat-box" :style="{ height: pageHeight + 'px' }">
       <scroll-view
         :style="{ height: pageHeight + 'px' }"
         scroll-y="true"
-        :scroll-with-animation="false"
+        :scroll-with-animation="true"
         :enable-back-to-top="true"
         :scroll-into-view="chat.scrollInto"
       >
-        <button
-          class="loadmore-btn ss-reset-button"
-          v-if="
-            chatList.length &&
-            chatHistoryPagination.lastPage > 1 &&
-            loadingMap[chatHistoryPagination.loadStatus].title
-          "
-          @click="onLoadMore"
-        >
-          {{ loadingMap[chatHistoryPagination.loadStatus].title }}
-          <i
-            class="loadmore-icon sa-m-l-6"
-            :class="loadingMap[chatHistoryPagination.loadStatus].icon"
-          ></i>
-        </button>
-        <view class="message-item ss-flex-col" v-for="(item, index) in chatList" :key="index">
-          <view class="ss-flex ss-row-center ss-col-center">
-            <!-- 日期 -->
-            <view v-if="item.from !== 'system' && showTime(item, index)" class="date-message">
-              {{ formatTime(item.date) }}
-            </view>
-            <!-- 系统消息 -->
-            <view v-if="item.from === 'system'" class="system-message">
-              {{ item.content.text }}
-            </view>
+        <!-- 加载态 -->
+        <view v-if="state.loading && state.messages.length === 0" class="chat-loading">
+          <uni-load-more status="loading" :content-text="{ contentrefresh: '加载中…' }" />
+        </view>
+
+        <!-- 错误态 -->
+        <view v-if="state.error && state.messages.length === 0" class="chat-error">
+          <s-empty
+            icon="/static/internet-empty.png"
+            :text="state.error"
+            showAction
+            actionText="重新加载"
+            @clickAction="reload"
+          />
+        </view>
+
+        <!-- 猜你想问（来自 mall.chat 配置） -->
+        <view v-if="state.questions.length" class="template-wrap">
+          <view class="title">猜你想问</view>
+          <view
+            class="item"
+            v-for="q in state.questions"
+            :key="q.id"
+            @tap="onTemplateList(q)"
+          >
+            * {{ q.title }}
           </view>
-          <!-- 常见问题 -->
-          <view v-if="item.mode === 'template' && item.content.list.length" class="template-wrap">
-            <view class="title">猜你想问</view>
-            <view
-              class="item"
-              v-for="(item, index) in item.content.list"
-              :key="index"
-              @click="onTemplateList(item)"
-            >
-              * {{ item.title }}
+        </view>
+
+        <!-- 消息列表 -->
+        <view class="message-item ss-flex-col" v-for="item in state.messages" :key="item.id">
+          <view class="ss-flex ss-row-center ss-col-center">
+            <view v-if="item.from !== 'system' && showTime(item)" class="date-message">
+              {{ item.createTime }}
+            </view>
+            <view v-if="item.from === 'system'" class="system-message">
+              {{ item.content }}
             </view>
           </view>
 
           <view
-            v-if="
-              (item.from === 'customer_service' && item.mode !== 'template') ||
-              item.from === 'customer'
-            "
+            v-if="item.from !== 'system'"
             class="ss-flex ss-col-top"
-            :class="[
-              item.from === 'customer_service'
-                ? `ss-row-left`
-                : item.from === 'customer'
-                ? `ss-row-right`
-                : '',
-            ]"
+            :class="item.from === 'customer_service' ? 'ss-row-left' : 'ss-row-right'"
           >
-            <!-- 客服头像 -->
-            <image
-              v-show="item.from === 'customer_service'"
-              class="chat-avatar ss-m-r-24"
-              :src="
-                sheep.$url.cdn(item?.sender?.avatar) ||
-                sheep.$url.static('/static/img/shop/chat/default.png')
-              "
-              mode="aspectFill"
-            ></image>
-
-            <!-- 发送状态 -->
-            <span
-              v-if="
-                item.from === 'customer' &&
-                index == chatData.chatList.length - 1 &&
-                chatData.isSendSucces !== 0
-              "
-              class="send-status"
-            >
-              <image
-                v-if="chatData.isSendSucces == -1"
-                class="loading"
-                :src="sheep.$url.static('/static/img/shop/chat/loading.png')"
-                mode="aspectFill"
-              ></image>
-              <!-- <image
-                v-if="chatData.isSendSucces == 1"
-                class="warning"
-                :src="sheep.$url.static('/static/img/shop/chat/warning.png')"
-                mode="aspectFill"
-                @click="onAgainSendMessage(item)"
-              ></image> -->
-            </span>
+            <!-- 客服头像（字体图标，不依赖缺失图片资源） -->
+            <view v-if="item.from === 'customer_service'" class="chat-avatar avatar-service ss-m-r-24">
+              <text class="cicon-service-o"></text>
+            </view>
 
             <!-- 内容 -->
-            <template v-if="item.mode === 'text'">
-              <view class="message-box" :class="[item.from]">
-                <div
-                  class="message-text ss-flex"
-                  @click="onRichtext"
-                  v-html="replaceEmoji(item.content.text)"
-                ></div>
-              </view>
-            </template>
-            <template v-if="item.mode === 'image'">
+            <template v-if="item.msgType === 'image'">
               <view class="message-box" :class="[item.from]" :style="{ width: '200rpx' }">
                 <su-image
                   class="message-img"
                   isPreview
-                  :previewList="[sheep.$url.cdn(item.content.url)]"
+                  :previewList="[item.content]"
                   :current="0"
-                  :src="sheep.$url.cdn(item.content.url)"
+                  :src="item.content"
                   :height="200"
                   :width="200"
                   mode="scaleToFill"
                 ></su-image>
               </view>
             </template>
-            <template v-if="item.mode === 'goods'">
-              <GoodsItem
-                :goodsData="item.content.item"
-                @tap="
-                  sheep.$router.go('/pages/goods/index', {
-                    id: item.content.item.id,
-                  })
-                "
-              />
+            <template v-else>
+              <view class="message-box" :class="[item.from]">
+                <div class="message-text ss-flex" v-html="replaceEmoji(item.content)"></div>
+              </view>
             </template>
-            <template v-if="item.mode === 'order'">
-              <OrderItem
-                from="msg"
-                :orderData="item.content.item"
-                @tap="
-                  sheep.$router.go('/pages/order/detail', {
-                    id: item.content.item.id,
-                  })
-                "
-              />
-            </template>
-            <!-- user头像 -->
-            <image
-              v-show="item.from === 'customer'"
-              class="chat-avatar ss-m-l-24"
-              :src="sheep.$url.cdn(customerUserInfo.avatar)"
-              mode="aspectFill"
-            >
-            </image>
+
+            <!-- 用户头像 -->
+            <view v-if="item.from === 'customer'" class="chat-avatar avatar-user ss-m-l-24">
+              <text class="cicon-my-o"></text>
+            </view>
           </view>
         </view>
         <view id="scrollBottom"></view>
       </scroll-view>
     </view>
+
+    <!-- 底部输入区 -->
     <su-fixed bottom>
       <view class="send-wrap ss-flex">
         <view class="left ss-flex ss-flex-1">
@@ -169,409 +105,280 @@
             placeholder="请输入你要咨询的问题"
           ></uni-easyinput>
         </view>
-        <text class="sicon-basic bq" @tap.stop="onTools('emoji')"></text>
-        <text
-          v-if="!chat.msg"
-          class="sicon-edit"
-          :class="{ 'is-active': chat.toolsMode == 'tools' }"
-          @tap.stop="onTools('tools')"
-        ></text>
-        <button v-if="chat.msg" class="ss-reset-button send-btn" @tap="onSendMessage">
-          发送
+        <text class="sicon-basic bq" @tap.stop="onChooseImage"></text>
+        <button
+          v-if="chat.msg"
+          class="ss-reset-button send-btn"
+          :disabled="state.sending"
+          @tap="onSendMessage"
+        >
+          {{ state.sending ? '发送中' : '发送' }}
         </button>
       </view>
     </su-fixed>
-    <su-popup
-      :show="chat.showTools"
-      @close="
-        chat.showTools = false;
-        chat.toolsMode = '';
-      "
-    >
-      <view class="ss-modal-box ss-flex-col">
-        <view class="send-wrap ss-flex">
-          <view class="left ss-flex ss-flex-1">
-            <uni-easyinput
-              class="ss-flex-1 ss-p-l-22"
-              :inputBorder="false"
-              :clearable="false"
-              v-model="chat.msg"
-              placeholder="请输入你要咨询的问题"
-            ></uni-easyinput>
-          </view>
-          <text class="sicon-basic bq" @tap.stop="onTools('emoji')"></text>
-          <text></text>
-          <text
-            v-if="!chat.msg"
-            class="sicon-edit"
-            :class="{ 'is-active': chat.toolsMode == 'tools' }"
-            @tap.stop="onTools('tools')"
-          ></text>
-          <button v-if="chat.msg" class="ss-reset-button send-btn" @tap="onSendMessage">
-            发送
-          </button>
-        </view>
-        <view class="content ss-flex ss-flex-1">
-          <template v-if="chat.toolsMode == 'emoji'">
-            <swiper
-              class="emoji-swiper"
-              :indicator-dots="true"
-              circular
-              indicator-active-color="#7063D2"
-              indicator-color="rgba(235, 231, 255, 1)"
-              :autoplay="false"
-              :interval="3000"
-              :duration="1000"
-            >
-              <swiper-item v-for="emoji in emojiPage" :key="emoji">
-                <view class="ss-flex ss-flex-wrap">
-                  <template v-for="item in emoji" :key="item">
-                    <image
-                      class="emoji-img"
-                      :src="sheep.$url.cdn(`/static/img/chat/emoji/${item.file}`)"
-                      @tap="onEmoji(item)"
-                    >
-                    </image>
-                  </template>
-                </view>
-              </swiper-item>
-            </swiper>
-          </template>
-          <template v-else>
-            <view class="image">
-              <s-uploader
-                file-mediatype="image"
-                :imageStyles="{ width: 50, height: 50, border: false }"
-                @select="onSelect({ type: 'image', data: $event })"
-              >
-                <image
-                  class="icon"
-                  :src="sheep.$url.static('/static/img/shop/chat/image.png')"
-                  mode="aspectFill"
-                ></image>
-              </s-uploader>
-              <view>图片</view>
-            </view>
-            <view class="goods" @tap="onShowSelect('goods')">
-              <image
-                class="icon"
-                :src="sheep.$url.static('/static/img/shop/chat/goods.png')"
-                mode="aspectFill"
-              ></image>
-              <view>商品</view>
-            </view>
-            <view class="order" @tap="onShowSelect('order')">
-              <image
-                class="icon"
-                :src="sheep.$url.static('/static/img/shop/chat/order.png')"
-                mode="aspectFill"
-              ></image>
-              <view>订单</view>
-            </view>
-          </template>
-        </view>
-      </view>
-    </su-popup>
-
-    <SelectPopup
-      :mode="chat.selectMode"
-      :show="chat.showSelect"
-      @select="onSelect"
-      @close="chat.showSelect = false"
-    />
   </s-layout>
 </template>
 
 <script setup>
+  /**
+   * 在线客服（REST + 轮询版）
+   *
+   * 接口（见 docs/08 §2.7）：
+   *   - GET  /no-auth/chat/config          欢迎语 + 猜你想问
+   *   - GET  /h5/chat/poll?afterId=&limit= 拉取会话与增量消息（需登录）
+   *   - POST /h5/chat/send                 发送消息 {msgType, content}
+   *   - POST /h5/chat/read                 标记已读
+   *
+   * 说明：
+   *   - 用户消息、客服回复、外部平台回推消息全部落库，小程序端 3 秒轮询增量
+   *   - 用户消息会被后端异步推送到已配置的外部平台 Webhook（管理端「平台对接」）
+   *   - 外部平台通过 /no-auth/chat/platform/callback 回推消息给用户
+   */
   import sheep from '@/sheep';
-  import { computed, reactive, toRefs } from 'vue';
-  import { onLoad } from '@dcloudio/uni-app';
-  import { emojiList, emojiPage } from './emoji.js';
-  import SelectPopup from './components/select-popup.vue';
-  import GoodsItem from './components/goods.vue';
-  import OrderItem from './components/order.vue';
-  import { useChatWebSocket } from './socket';
+  import { computed, reactive } from 'vue';
+  import { onLoad, onShow, onHide, onUnload } from '@dcloudio/uni-app';
 
-  const {
-    socketInit,
-    state: chatData,
-    socketSendMsg,
-    formatChatInput,
-    socketHistoryList,
-    onDrop,
-    onPaste,
-    getFocus,
-    // upload,
-    getUserToken,
-    // socketTest,
-    showTime,
-    formatTime,
-  } = useChatWebSocket();
-  const chatList = toRefs(chatData).chatList;
-  const customerServiceInfo = toRefs(chatData).customerServerInfo;
-  const chatHistoryPagination = toRefs(chatData).chatHistoryPagination;
-  const customerUserInfo = toRefs(chatData).customerUserInfo;
-  const socketState = toRefs(chatData).socketState;
+  const POLL_INTERVAL = 3000;
 
   const sys_navBar = sheep.$platform.navbar;
-  const chatConfig = computed(() => sheep.$store('app').chat);
-
-  const { screenHeight, safeAreaInsets, safeArea, screenWidth } = sheep.$platform.device;
+  const { safeArea } = sheep.$platform.device;
   const pageHeight = safeArea.height - 44 - 35 - 50;
 
-  const chatStatus = {
-    online: {
-      text: '在线',
-      colorVariate: '#46c55f',
-    },
-    offline: {
-      text: '离线',
-      colorVariate: '#b5b5b5',
-    },
-    busy: {
-      text: '忙碌',
-      colorVariate: '#ff0e1b',
-    },
-  };
-
-  // 加载更多
-  const loadingMap = {
-    loadmore: {
-      title: '查看更多',
-      icon: 'el-icon-d-arrow-left',
-    },
-    nomore: {
-      title: '没有更多了',
-      icon: '',
-    },
-    loading: {
-      title: '加载中... ',
-      icon: 'el-icon-loading',
-    },
-  };
-  const onLoadMore = () => {
-    chatHistoryPagination.value.page < chatHistoryPagination.value.lastPage && socketHistoryList();
-  };
+  const state = reactive({
+    loading: true,
+    sending: false,
+    connected: false,
+    error: '',
+    questions: [],
+    messages: [],
+    lastId: 0,
+    conversationId: null,
+  });
 
   const chat = reactive({
     msg: '',
     scrollInto: '',
-
-    showTools: false,
-    toolsMode: '',
-
-    showSelect: false,
-    selectMode: '',
-    chatStyle: {
-      mode: 'inner',
-      color: '#F8270F',
-      type: 'color',
-      alwaysShow: 1,
-      src: '',
-      list: {},
-    },
   });
 
-  // 点击工具栏开关
-  function onTools(mode) {
-    if (!socketState.value.isConnect) {
-      sheep.$helper.toast(socketState.value.tip || '您已掉线！请返回重试');
-      return;
-    }
+  let pollTimer = null;
+  let pageAlive = true;
 
-    if (!chat.toolsMode || chat.toolsMode === mode) {
-      chat.showTools = !chat.showTools;
-    }
-    chat.toolsMode = mode;
-    if (!chat.showTools) {
-      chat.toolsMode = '';
-    }
-  }
-
-  function onShowSelect(mode) {
-    chat.showTools = false;
-    chat.showSelect = true;
-    chat.selectMode = mode;
-  }
-
-  async function onSelect({ type, data }) {
-    let msg = '';
-    switch (type) {
-      case 'image':
-        const { path, fullurl } = await sheep.$api.app.upload(data.tempFiles[0].path, 'default');
-        msg = {
-          from: 'customer',
-          mode: 'image',
-          date: new Date().getTime(),
-          content: {
-            url: fullurl,
-            path: path,
-          },
-        };
-        break;
-      case 'goods':
-        msg = {
-          from: 'customer',
-          mode: 'goods',
-          date: new Date().getTime(),
-          content: {
-            item: {
-              id: data.goods.id,
-              title: data.goods.title,
-              image: data.goods.image,
-              price: data.goods.price,
-              stock: data.goods.stock,
-            },
-          },
-        };
-        break;
-      case 'order':
-        msg = {
-          from: 'customer',
-          mode: 'order',
-          date: new Date().getTime(),
-          content: {
-            item: {
-              id: data.id,
-              order_sn: data.order_sn,
-              create_time: data.create_time,
-              pay_fee: data.pay_fee,
-              items: data.items.filter((item) => ({
-                goods_id: item.goods_id,
-                goods_title: item.goods_title,
-                goods_image: item.goods_image,
-                goods_price: item.goods_price,
-              })),
-              status_text: data.status_text,
-            },
-          },
-        };
-        break;
-    }
-    if (msg) {
-      socketSendMsg(msg, () => {
-        scrollBottom();
-      });
-      // scrollBottom();
-      chat.showTools = false;
-      chat.showSelect = false;
-      chat.selectMode = '';
-    }
-  }
-
-  function onAgainSendMessage(item) {
-    if (!socketState.value.isConnect) {
-      sheep.$helper.toast(socketState.value.tip || '您已掉线！请返回重试');
-      return;
-    }
-    if (!item) return;
-    const data = {
-      from: 'customer',
-      mode: 'text',
-      date: new Date().getTime(),
-      content: item.content,
-    };
-    socketSendMsg(data, () => {
-      scrollBottom();
-    });
-  }
-
-  function onSendMessage() {
-    if (!socketState.value.isConnect) {
-      sheep.$helper.toast(socketState.value.tip || '您已掉线！请返回重试');
-      return;
-    }
-    if (!chat.msg) return;
-    const data = {
-      from: 'customer',
-      mode: 'text',
-      date: new Date().getTime(),
-      content: {
-        text: chat.msg,
-      },
-    };
-    socketSendMsg(data, () => {
-      scrollBottom();
-    });
-    chat.showTools = false;
-    // scrollBottom();
-    chat.msg = '';
-  }
-
-  // 点击猜你想问
-  function onTemplateList(e) {
-    if (!socketState.value.isConnect) {
-      sheep.$helper.toast(socketState.value.tip || '您已掉线！请返回重试');
-      return;
-    }
-    const data = {
-      from: 'customer',
-      mode: 'text',
-      date: new Date().getTime(),
-      content: {
-        text: e.title,
-      },
-      customData: {
-        question_id: e.id,
-      },
-    };
-    socketSendMsg(data, () => {
-      scrollBottom();
-    });
-    // scrollBottom();
-  }
-
-  function onEmoji(item) {
-    chat.msg += item.name;
-  }
-
-  function selEmojiFile(name) {
-    for (let index in emojiList) {
-      if (emojiList[index].name === name) {
-        return emojiList[index].file;
-      }
-    }
-    return false;
-  }
-
-  function replaceEmoji(data) {
-    let newData = data;
-    if (typeof newData !== 'object') {
-      let reg = /\[(.+?)\]/g; // [] 中括号
-      let zhEmojiName = newData.match(reg);
-      if (zhEmojiName) {
-        zhEmojiName.forEach((item) => {
-          let emojiFile = selEmojiFile(item);
-          newData = newData.replace(
-            item,
-            `<img class="chat-img" style="width:25px;height:25px;margin:0 3px" src="${sheep.$url.cdn(
-              '/static/img/chat/emoji/' + emojiFile,
-            )}"/>`,
-          );
-        });
-      }
-    }
-    return newData;
+  function toast(msg) {
+    sheep.$helper.toast(msg);
   }
 
   function scrollBottom() {
-    let timeout = null;
     chat.scrollInto = '';
-    clearTimeout(timeout);
-    timeout = setTimeout(() => {
+    setTimeout(() => {
       chat.scrollInto = 'scrollBottom';
     }, 100);
   }
 
-  onLoad(async () => {
-    const { error } = await getUserToken();
-    if (error === 0) {
-      socketInit(chatConfig.value, () => {
-        scrollBottom();
-      });
-    } else {
-      socketState.value.isConnect = false;
+  function normalizeMessage(it) {
+    return {
+      id: it.id,
+      from: it.from || 'system',
+      msgType: it.msgType || 'text',
+      content: it.content || '',
+      createTime: it.createTime || '',
+      senderName: it.senderName || '',
+      date: it.createTime ? new Date(String(it.createTime).replace(/-/g, '/')).getTime() : Date.now(),
+    };
+  }
+
+  function mergeMessages(list) {
+    if (!Array.isArray(list) || !list.length) return false;
+    let changed = false;
+    const exists = new Set(state.messages.map((m) => m.id));
+    for (const raw of list) {
+      const item = normalizeMessage(raw);
+      if (item.id && exists.has(item.id)) continue;
+      state.messages.push(item);
+      exists.add(item.id);
+      if (item.id && item.id > state.lastId) state.lastId = item.id;
+      changed = true;
     }
+    return changed;
+  }
+
+  function showTime(item) {
+    const idx = state.messages.findIndex((m) => m.id === item.id);
+    if (idx <= 0) return true;
+    const prev = state.messages[idx - 1];
+    return Math.abs((item.date || 0) - (prev.date || 0)) > 5 * 60 * 1000;
+  }
+
+  function replaceEmoji(text) {
+    // 仅做纯文本展示，避免 v-html 注入；换行转 <br/>
+    return String(text || '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/\n/g, '<br/>');
+  }
+
+  async function loadConfig() {
+    try {
+      const res = await sheep.$api.chat.config();
+      const { ok, data } = sheep.$helper.unwrap(res);
+      if (ok && data) {
+        state.questions = Array.isArray(data.questions) ? data.questions : [];
+      }
+    } catch (e) {
+      // 配置读取失败不影响聊天
+    }
+  }
+
+  async function pollMessages(showLoading = false) {
+    if (!sheep.$store('user').isLogin) {
+      state.loading = false;
+      state.error = '请先登录后使用在线客服';
+      return;
+    }
+    if (showLoading) state.loading = true;
+    try {
+      const params = state.lastId > 0 ? { afterId: state.lastId, limit: 50 } : { limit: 50 };
+      const res = await sheep.$api.chat.poll(params);
+      const { ok, data, msg } = sheep.$helper.unwrap(res);
+      if (!ok || !data) {
+        if (showLoading) state.error = msg || '客服消息加载失败';
+        state.connected = false;
+        return;
+      }
+      state.error = '';
+      state.connected = true;
+      state.conversationId = data.conversation ? data.conversation.id : null;
+      const changed = mergeMessages(data.messages);
+      if (changed) {
+        scrollBottom();
+        // 拉取到新消息后标记已读
+        sheep.$api.chat.read().catch(() => {});
+      }
+    } catch (e) {
+      state.connected = false;
+      if (showLoading) state.error = '客服消息加载失败，请检查网络后重试';
+    } finally {
+      state.loading = false;
+    }
+  }
+
+  async function reload() {
+    state.error = '';
+    await loadConfig();
+    await pollMessages(true);
+  }
+
+  async function sendMessage(msgType, content) {
+    const text = String(content || '').trim();
+    if (!text || state.sending) return;
+    state.sending = true;
+    try {
+      const res = await sheep.$api.chat.send({ msgType, content: text });
+      const { ok, data, msg } = sheep.$helper.unwrap(res);
+      if (!ok) {
+        toast(msg || '发送失败，请重试');
+        return;
+      }
+      if (data && data.id) {
+        mergeMessages([
+          {
+            id: data.id,
+            from: 'customer',
+            msgType: data.msgType || msgType,
+            content: data.content || text,
+            createTime: data.createTime,
+          },
+        ]);
+      }
+      scrollBottom();
+    } catch (e) {
+      toast('发送失败，请检查网络后重试');
+    } finally {
+      state.sending = false;
+    }
+  }
+
+  function onSendMessage() {
+    if (!chat.msg || !chat.msg.trim()) return;
+    const content = chat.msg.trim();
+    chat.msg = '';
+    sendMessage('text', content);
+  }
+
+  function onTemplateList(q) {
+    if (!q || !q.title) return;
+    sendMessage('text', q.title);
+  }
+
+  function onChooseImage() {
+    uni.chooseImage({
+      count: 1,
+      sizeType: ['compressed'],
+      sourceType: ['album', 'camera'],
+      success: async (res) => {
+        const filePath = res.tempFilePaths && res.tempFilePaths[0];
+        if (!filePath) return;
+        uni.showLoading({ title: '上传中…', mask: true });
+        try {
+          const uploaded = await sheep.$api.app.upload(filePath, 'chat');
+          let url = '';
+          if (uploaded) {
+            try {
+              const parsed = typeof uploaded === 'string' ? JSON.parse(uploaded) : uploaded;
+              url = (parsed && parsed.data) || '';
+            } catch (e) {
+              url = '';
+            }
+          }
+          if (!url) {
+            toast('图片上传失败，请重试');
+            return;
+          }
+          await sendMessage('image', url);
+        } catch (e) {
+          toast('图片上传失败，请重试');
+        } finally {
+          uni.hideLoading();
+        }
+      },
+    });
+  }
+
+  function startPolling() {
+    stopPolling();
+    pollTimer = setInterval(() => {
+      if (!pageAlive) return;
+      pollMessages(false);
+    }, POLL_INTERVAL);
+  }
+
+  function stopPolling() {
+    if (pollTimer) {
+      clearInterval(pollTimer);
+      pollTimer = null;
+    }
+  }
+
+  onLoad(async () => {
+    pageAlive = true;
+    await loadConfig();
+    await pollMessages(true);
+    startPolling();
+  });
+
+  onShow(() => {
+    if (pollTimer) {
+      pollMessages(false);
+    }
+  });
+
+  onHide(() => {
+    stopPolling();
+  });
+
+  onUnload(() => {
+    pageAlive = false;
+    stopPolling();
   });
 </script>
 
@@ -586,12 +393,6 @@
     z-index: 1;
   }
   .chat-wrap {
-    // :deep() {
-    //   .ui-navbar-box {
-    //     background: linear-gradient(90deg, var(--ui-BG-Main), var(--ui-BG-Main-gradient));
-    //   }
-    // }
-
     .status {
       position: relative;
       box-sizing: border-box;
@@ -608,244 +409,103 @@
 
     .chat-box {
       padding: 0 20rpx 0;
+      box-sizing: border-box;
+      position: relative;
+      z-index: 2;
+    }
 
-      .loadmore-btn {
-        width: 98%;
-        height: 40px;
-        font-size: 12px;
-        color: #8c8c8c;
+    .chat-loading,
+    .chat-error {
+      padding-top: 120rpx;
+    }
 
-        .loadmore-icon {
-          transform: rotate(90deg);
-        }
+    .message-item {
+      margin-bottom: 33rpx;
+    }
+
+    .date-message,
+    .system-message {
+      width: fit-content;
+      border-radius: 12rpx;
+      padding: 8rpx 16rpx;
+      margin-bottom: 16rpx;
+      background-color: var(--ui-BG-3);
+      color: #999;
+      font-size: 24rpx;
+    }
+
+    .chat-avatar {
+      width: 70rpx;
+      height: 70rpx;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+
+      > text {
+        font-size: 38rpx;
       }
+    }
 
-      .message-item {
-        margin-bottom: 33rpx;
-      }
+    .avatar-service {
+      background-color: #ffffff;
+      color: var(--ui-BG-Main);
+    }
 
-      .date-message,
-      .system-message {
-        width: fit-content;
-        border-radius: 12rpx;
-        padding: 8rpx 16rpx;
-        margin-bottom: 16rpx;
-        background-color: var(--ui-BG-3);
-        color: #999;
-        font-size: 24rpx;
-      }
+    .avatar-user {
+      background-color: var(--ui-BG-Main);
+      color: #ffffff;
+    }
 
-      .chat-avatar {
-        width: 70rpx;
-        height: 70rpx;
-        border-radius: 50%;
-      }
+    .message-box {
+      max-width: 60%;
+      font-size: 16px;
+      line-height: 20px;
+      white-space: normal;
+      word-break: break-all;
+      word-wrap: break-word;
+      padding: 20rpx;
+      border-radius: 10rpx;
+      color: #fff;
+      background: linear-gradient(90deg, var(--ui-BG-Main), var(--ui-BG-Main-gradient));
 
-      .send-status {
+      &.customer_service {
+        background: #fff;
         color: #333;
-        height: 80rpx;
-        margin-right: 8rpx;
-        display: flex;
-        align-items: center;
-
-        .loading {
-          width: 32rpx;
-          height: 32rpx;
-          -webkit-animation: rotating 2s linear infinite;
-          animation: rotating 2s linear infinite;
-
-          @-webkit-keyframes rotating {
-            0% {
-              transform: rotateZ(0);
-            }
-
-            100% {
-              transform: rotateZ(360deg);
-            }
-          }
-
-          @keyframes rotating {
-            0% {
-              transform: rotateZ(0);
-            }
-
-            100% {
-              transform: rotateZ(360deg);
-            }
-          }
-        }
-
-        .warning {
-          width: 32rpx;
-          height: 32rpx;
-          color: #ff3000;
-        }
-      }
-
-      .message-box {
-        max-width: 50%;
-        font-size: 16px;
-        line-height: 20px;
-        // max-width: 500rpx;
-        white-space: normal;
-        word-break: break-all;
-        word-wrap: break-word;
-        padding: 20rpx;
-        border-radius: 10rpx;
-        color: #fff;
-        background: linear-gradient(90deg, var(--ui-BG-Main), var(--ui-BG-Main-gradient));
-
-        &.customer_service {
-          background: #fff;
-          color: #333;
-        }
-        :deep() {
-          .imgred {
-            width: 100%;
-          }
-          .imgred,
-          img {
-            width: 100% !important;
-          }
-        }
       }
 
       :deep() {
-        .goods,
-        .order {
-          max-width: 500rpx;
+        .imgred,
+        img {
+          width: 100% !important;
         }
-      }
-
-      .message-img {
-        width: 100px;
-        height: 100px;
-        border-radius: 6rpx;
-      }
-
-      .template-wrap {
-        // width: 100%;
-        padding: 20rpx 24rpx;
-        background: #fff;
-        border-radius: 10rpx;
-
-        .title {
-          font-size: 26rpx;
-          font-weight: 500;
-          color: #333;
-          margin-bottom: 29rpx;
-        }
-
-        .item {
-          font-size: 24rpx;
-          color: var(--ui-BG-Main);
-          margin-bottom: 16rpx;
-
-          &:last-of-type {
-            margin-bottom: 0;
-          }
-        }
-      }
-
-      .error-img {
-        width: 400rpx;
-        height: 400rpx;
-      }
-
-      #scrollBottom {
-        height: 120rpx;
       }
     }
 
-    .send-wrap {
-      padding: 18rpx 20rpx;
+    .message-img {
+      width: 100px;
+      height: 100px;
+      border-radius: 6rpx;
+    }
+
+    .template-wrap {
+      padding: 20rpx 24rpx;
       background: #fff;
+      border-radius: 10rpx;
+      margin-bottom: 24rpx;
 
-      .left {
-        height: 64rpx;
-        border-radius: 32rpx;
-        background: var(--ui-BG-1);
-      }
-
-      .bq {
-        font-size: 50rpx;
-        margin-left: 10rpx;
-      }
-
-      .sicon-edit {
-        font-size: 50rpx;
-        margin-left: 10rpx;
-        transform: rotate(0deg);
-        transition: all linear 0.2s;
-
-        &.is-active {
-          transform: rotate(45deg);
-        }
-      }
-
-      .send-btn {
-        width: 100rpx;
-        height: 60rpx;
-        line-height: 60rpx;
-        border-radius: 30rpx;
-        background: linear-gradient(90deg, var(--ui-BG-Main), var(--ui-BG-Main-gradient));
+      .title {
         font-size: 26rpx;
-        color: #fff;
-        margin-left: 11rpx;
-      }
-    }
-  }
-
-  .content {
-    width: 100%;
-    align-content: space-around;
-    border-top: 1px solid #dfdfdf;
-    padding: 20rpx 0 0;
-
-    .emoji-swiper {
-      width: 100%;
-      height: 280rpx;
-      padding: 0 20rpx;
-
-      .emoji-img {
-        width: 50rpx;
-        height: 50rpx;
-        display: inline-block;
-        margin: 10rpx;
-      }
-    }
-
-    .image,
-    .goods,
-    .order {
-      width: 33.3%;
-      height: 280rpx;
-      text-align: center;
-      font-size: 24rpx;
-      color: #333;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-
-      .icon {
-        width: 50rpx;
-        height: 50rpx;
-        margin-bottom: 21rpx;
-      }
-    }
-
-    :deep() {
-      .uni-file-picker__container {
-        justify-content: center;
+        font-weight: 500;
+        color: #333;
+        margin-bottom: 29rpx;
       }
 
-      .file-picker__box {
-        display: none;
-
-        &:last-of-type {
-          display: flex;
-        }
+      .item {
+        font-size: 26rpx;
+        color: #666;
+        margin-bottom: 20rpx;
       }
     }
   }
