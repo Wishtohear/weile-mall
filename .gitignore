@@ -1,0 +1,27 @@
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# IDE
+.idea/
+.vscode/
+*.iml
+*.ipr
+*.iws
+
+# Logs
+*.log
+logs/
+
+# 依赖与构建产物
+node_modules/
+unpackage/
+target/
+dist/
+out/
+.cache/
+
+# 环境与本地配置
+.env.local
+*.local
