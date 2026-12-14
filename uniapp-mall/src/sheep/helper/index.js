@@ -674,6 +674,66 @@ export function copyText(text) {
   // #endif
 }
 
+/**
+ * @description 统一解包后端响应，兼容两种返回形态
+ *   ① AjaxResult：{ code: 200, msg, data }
+ *   ② ResponseEntity 裸对象：直接是业务数据
+ * @param {*} res 接口原始返回
+ * @returns {{ ok: boolean, data: *, msg: string }}
+ */
+export function unwrap(res) {
+  if (res === null || res === undefined) {
+    return { ok: false, data: null, msg: '请求失败' };
+  }
+  // AjaxResult / 旧 Shopro 形态
+  if (typeof res === 'object' && (res.code !== undefined || res.error !== undefined)) {
+    const code = res.code !== undefined ? res.code : res.error;
+    const ok = code === 200 || code === 0;
+    return { ok, data: res.data !== undefined ? res.data : res, msg: res.msg || '' };
+  }
+  // ResponseEntity 裸对象
+  return { ok: true, data: res, msg: '' };
+}
+
+/**
+ * @description 统一分页结构，兼容两种返回
+ *   ① Spring Data Page：{ content, totalElements, totalPages, number }
+ *   ② Shopro 旧分页：{ data: [], current_page, last_page, total }
+ * @param {*} res 接口原始返回（可为 AjaxResult 或裸 Page）
+ * @returns {{ list: Array, currentPage: number, lastPage: number, total: number }}
+ */
+export function normalizePage(res) {
+  const { ok, data } = unwrap(res);
+  const raw = ok ? data : null;
+  if (!raw || typeof raw !== 'object') {
+    return { list: [], currentPage: 1, lastPage: 1, total: 0 };
+  }
+  // Spring Data Page
+  if (Array.isArray(raw.content)) {
+    return {
+      list: raw.content,
+      // number 为 0 基，转 1 基
+      currentPage: (raw.number ?? 0) + 1,
+      lastPage: raw.totalPages ?? 1,
+      total: raw.totalElements ?? raw.content.length,
+    };
+  }
+  // Shopro 旧分页
+  if (Array.isArray(raw.data)) {
+    return {
+      list: raw.data,
+      currentPage: raw.current_page ?? 1,
+      lastPage: raw.last_page ?? 1,
+      total: raw.total ?? raw.data.length,
+    };
+  }
+  // 直接是数组
+  if (Array.isArray(raw)) {
+    return { list: raw, currentPage: 1, lastPage: 1, total: raw.length };
+  }
+  return { list: [], currentPage: 1, lastPage: 1, total: 0 };
+}
+
 export default {
   range,
   getPx,
@@ -705,4 +765,6 @@ export default {
   test,
   getRootUrl,
   copyText,
+  unwrap,
+  normalizePage,
 };

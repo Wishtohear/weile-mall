@@ -1,6 +1,6 @@
 <template>
   <s-layout title="首页" navbar="custom" tabbar="/pages/index/index" :navbarStyle="template.style?.navbar"
-			onShareAppMessage>
+			:onShareAppMessage="shareInfo">
 			<!--轮播图 -->
 			<!--      <view class="banner-content">-->
 			<!--        <swiper class="swiper-content" :indicator-dots="true" :autoplay="true">-->
@@ -45,8 +45,7 @@ import {
     onLoad,
     onPageScroll,
     onPullDownRefresh,
-    onReachBottom,
-    onShareAppMessage, onShow
+    onReachBottom, onShow
   } from '@dcloudio/uni-app';
 	import sheep from '@/sheep';
 	import $share from '@/sheep/platform/share';
@@ -149,17 +148,18 @@ import {
     setOpenShare()
     //#endif
   }
-	onShareAppMessage((res) => {
-		let shareData = {
-			title: '邀请好友领取海量现金券!',
-			desc: '我正在使用xxxApp，赶紧跟我一起来体验！',
-			link: "https://mall.ichengle.top/uni/",
-			imgUrl: 'https://bjetxgzv.cdn.bspapp.com/VKCEYUGU-uni-app-doc/d8590190-4f28-11eb-b680-7980c8a877b8.png'
-		}
-		return {
-			...shareData
-		}
-	});
+	// 分享信息（统一走 getShareInfo，保证携带 spm 分享者参数）
+	const shareInfo = computed(() =>
+		sheep.$platform.share.getShareInfo(
+			{
+				title: '威勒商城 · 全空间饰面系统',
+				desc: '同色·同纹·同质，空间饰面一体化',
+				image: sheep.$url.cdn(sheep.$store('app').info.logo),
+				params: { page: '1' },
+			},
+			{ type: 'user' },
+		),
+	);
 	// 下拉刷新
 	onPullDownRefresh(() => {
 		sheep.$store('app').init();
@@ -173,18 +173,14 @@ import {
 	})
 	onPageScroll(() => {});
 	//#ifdef H5
-	// 微信h5分享；
+	// 微信h5分享（复用小程序同一份 shareInfo，保证带 spm）
 	function setOpenShare() {
-		let currentUrl = location.href //获取当前页面链接
-
-		let shareData = {
-			title: '邀请好友领取海量现金券!',
-			desc: '我正在使用xxxApp，赶紧跟我一起来体验！',
-			link: "https://mall.ichengle.top/uni/",
-			imgUrl: 'https://bjetxgzv.cdn.bspapp.com/VKCEYUGU-uni-app-doc/d8590190-4f28-11eb-b680-7980c8a877b8.png'
-		}
-		console.log("更新分享", shareData)
-		weixin.updateShareInfo(shareData);
+		weixin.updateShareInfo({
+			title: shareInfo.value.title,
+			desc: shareInfo.value.desc,
+			link: shareInfo.value.link,
+			imgUrl: shareInfo.value.image,
+		});
 	}
 	//#endif
 	// 获取商品分类

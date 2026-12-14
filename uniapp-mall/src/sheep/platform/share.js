@@ -68,6 +68,8 @@ const buildSpmQuery = (params) => {
     if (user.isLogin) {
       shareId = user.userInfo.id;
     }
+  } else {
+    shareId = params.shareId;
   }
   let page = '1'; // 页面类型: 1=首页(默认),2=商品,3=拼团商品,4=秒杀商品,5=邀请参团...按需扩展
   if (typeof params.page !== 'undefined') {
@@ -80,16 +82,36 @@ const buildSpmQuery = (params) => {
   let platform = platformMap.indexOf($platform.name) + 1;
   let from = '1';
   if (typeof params.from !== 'undefined') {
-    from = platformMap.indexOf(params.from) + 1;
+    // 分享方式按 fromMap 取值（1=直接转发 2=海报 3=复制链接）
+    from = fromMap.indexOf(params.from) + 1;
+    if (from <= 0) from = '1';
   }
   //spmParams = ...  可按需扩展
-  // return `spm=${shareId}.${page}.${query}.${platform}.${from}`;
-  return ''
+  return `spm=${shareId}.${page}.${query}.${platform}.${from}`;
+};
+
+// 页面类型 -> 落地页面路径（与 decryptSpm 的反解表保持一致）
+const pagePathMap = {
+  '1': '/pages/index/index',
+  '2': '/pages/goods/index',
+  '3': '/pages/goods/groupon',
+  '4': '/pages/goods/seckill',
+  '5': '/pages/activity/groupon/detail',
 };
 
 // 构造页面分享参数
 const buildSpmPath = (query) => {
-  return `/pages/index/index?${query}`;
+  // query 形如 'spm=shareId.page.pid.platform.from'
+  const m = /^spm=([^.]+)\.([^.]+)\.([^.]+)\./.exec(query || '');
+  const pageType = m ? m[2] : '1';
+  const pageId = m ? m[3] : '0';
+  const path = pagePathMap[pageType] || '/pages/index/index';
+
+  // 首页只带 spm；其余页面额外带 id（拼团/秒杀需 activity_id，由调用方在 params 中补充）
+  if (pageType === '1') {
+    return `${path}?${query}`;
+  }
+  return `${path}?id=${pageId}&${query}`;
 };
 
 // 构造分享链接

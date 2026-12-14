@@ -228,24 +228,24 @@
   }
 
   const shareInfo = computed(() => {
-    return {}
-    if (isEmpty(state.goodsInfo)) return {};
+    const product = state.goodsInfo?.product;
+    if (isEmpty(product)) return {};
     return sheep.$platform.share.getShareInfo(
       {
-        title: state.goodsInfo.title,
-        image: sheep.$url.cdn(state.goodsInfo.image),
-        desc: state.goodsInfo.subtitle,
+        title: product.name,
+        image: sheep.$url.cdn(product.pic),
+        desc: product.subtitle || '',
         params: {
           page: '2',
-          query: state.goodsInfo.id,
+          query: product.id,
         },
       },
       {
         type: 'goods', // 商品海报
-        title: state.goodsInfo.title, // 商品标题
-        image: sheep.$url.cdn(state.goodsInfo.image), // 商品主图
-        price: state.goodsInfo.price[0], // 商品价格
-        original_price: state.goodsInfo.original_price, // 商品原价
+        title: product.name, // 商品标题
+        image: sheep.$url.cdn(product.pic), // 商品主图
+        price: product.price, // 商品价格
+        original_price: product.priceOriginal, // 商品原价
       },
     );
   });

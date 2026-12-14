@@ -213,23 +213,29 @@
       list_rows,
       page,
     });
-    if (res.error === 0) {
-      let orderList = _.concat(state.pagination.data, res.data.data);
+    const paged = sheep.$helper.normalizePage(res);
+    if (paged.list.length > 0 || paged.total > 0) {
+      let orderList = _.concat(state.pagination.data, paged.list);
       state.pagination = {
-        ...res.data,
         data: orderList,
+        current_page: paged.currentPage,
+        total: paged.total,
+        last_page: paged.lastPage,
       };
       if (state.pagination.current_page < state.pagination.last_page) {
         state.loadStatus = 'more';
       } else {
         state.loadStatus = 'noMore';
       }
+    } else {
+      state.loadStatus = 'noMore';
     }
   }
 
   async function getAgentInfo() {
-    const { error, data, msg } = await sheep.$api.commission.agent();
-    if (error === 0) {
+    const res = await sheep.$api.commission.agent();
+    const { ok, data } = sheep.$helper.unwrap(res);
+    if (ok) {
       state.agentInfo = data;
     }
   }

@@ -64,9 +64,12 @@
         sheep.$router.go('/pages/commission/apply');
         break;
       case 'reApply': // 直接重新申请
-        let { error } = await sheep.$api.commission.apply();
-        if (error === 0) {
+        let res = await sheep.$api.commission.apply();
+        const { ok, msg } = sheep.$helper.unwrap(res);
+        if (ok) {
           emits('getAgentInfo');
+        } else {
+          sheep.$helper.toast(msg || '提交失败，请稍后重试');
         }
         break;
     }

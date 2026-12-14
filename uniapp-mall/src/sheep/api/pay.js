@@ -15,7 +15,7 @@ export default {
   withdraw: {
     list: (params) =>
       request({
-        url: 'withdraw',
+        url: '/h5/withdraw',
         method: 'GET',
         params,
         custom: {
@@ -24,7 +24,7 @@ export default {
       }),
     rules: () =>
       request({
-        url: 'withdraw/rules',
+        url: '/h5/withdraw/rules',
         method: 'GET',
         custom: {
           auth: true,
@@ -32,7 +32,7 @@ export default {
       }),
     apply: (data) =>
       request({
-        url: 'withdraw/apply',
+        url: '/h5/withdraw/apply',
         method: 'POST',
         data,
         custom: {

@@ -115,6 +115,13 @@
                 <version>3.15.2</version>
             </dependency>
 
+            <!-- 七牛云对象存储 SDK（视频/图片资源，见 docs/09-七牛云对象存储对接方案.md） -->
+            <dependency>
+                <groupId>com.qiniu</groupId>
+                <artifactId>qiniu-java-sdk</artifactId>
+                <version>7.19.0</version>
+            </dependency>
+
             <!-- excel工具 -->
             <dependency>
                 <groupId>org.apache.poi</groupId>

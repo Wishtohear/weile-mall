@@ -38,28 +38,33 @@ public class CouponActivityController extends BaseController {
     @Autowired
     private CouponActivityConvert convert;
 
+    @PreAuthorize("@ss.hasPermi('act:coupon:list')")
     @PostMapping("/list")
     public ResponseEntity<Page<CouponActivityVO>> list(@RequestBody CouponActivityQuery query, Pageable page) {
         return ResponseEntity.ok(service.selectList(query, page));
     }
 
+    @PreAuthorize("@ss.hasPermi('act:coupon:list')")
     @GetMapping(value = "/{id}")
     public ResponseEntity<CouponActivity> getInfo(@PathVariable("id") Long id) {
         return ResponseEntity.ok(service.selectById(id));
     }
 
+    @PreAuthorize("@ss.hasPermi('act:couponActivity:opt')")
     @Log(title = "优惠券活动表", businessType = BusinessType.INSERT)
     @PostMapping
     public ResponseEntity<Integer> add(@RequestBody CouponActivity couponActivity) {
         return ResponseEntity.ok(service.insert(couponActivity));
     }
 
+    @PreAuthorize("@ss.hasPermi('act:couponActivity:opt')")
     @Log(title = "优惠券活动表", businessType = BusinessType.UPDATE)
     @PutMapping
     public ResponseEntity<Integer> edit(@RequestBody CouponActivity couponActivity) {
         return ResponseEntity.ok(service.update(couponActivity));
     }
 
+    @PreAuthorize("@ss.hasPermi('act:couponActivity:opt')")
     @Log(title = "优惠券活动表", businessType = BusinessType.DELETE)
 	@DeleteMapping("/{id}")
     public ResponseEntity<Integer> remove(@PathVariable Long id) {

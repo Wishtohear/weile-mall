@@ -1,0 +1,96 @@
+# ============================================================
+# 威勒商城 · 本地开发环境配置（dev profile）
+# ------------------------------------------------------------
+# 说明：
+#   1. 本文件对应 application.yml 中 spring.profiles.active=dev
+#   2. 本文件已被 java-backend/.gitignore 排除，不会入库
+#   3. 新环境请复制 application-dev.yml.example 后按实际填写
+#   4. 敏感信息（数据库密码、AK/SK、支付密钥）禁止提交到仓库
+# ============================================================
+spring:
+    datasource:
+        type: com.alibaba.druid.pool.DruidDataSource
+        driverClassName: com.mysql.cj.jdbc.Driver
+        druid:
+            # 主库数据源
+            master:
+                url: jdbc:mysql://localhost:3306/ry?useUnicode=true&characterEncoding=utf8&zeroDateTimeBehavior=convertToNull&useSSL=true&serverTimezone=GMT%2B8&rewriteBatchedStatements=true
+                username: root
+                password: password
+            # 从库数据源（默认关闭）
+            slave:
+                enabled: false
+                url:
+                username:
+                password:
+    # redis 配置
+    redis:
+        host: localhost
+        port: 6379
+        database: 0
+        password:
+
+ruoyi:
+    # 本地上传根目录（Windows 示例；Linux 用 /home/ruoyi/uploadPath）
+    profile: C:/ruoyi/uploadPath
+
+# 定时任务开关
+scheduling:
+    enabled: false
+
+# ---------------- 对象存储（阿里云 OSS） ----------------
+# 注意：S1 阶段后业务统一走 StorageService，此处保留为 aliyun 实现参数
+aliyun:
+    accessKeyId: 你的accessKeyId
+    secretAccessKey: 你的accessKey密码
+    oss:
+        endPoint: 你的endpoint
+        bucketName: 你的bucketName
+
+# ---------------- 对象存储（七牛云） ----------------
+# storage.type=qiniu 时生效；详见 docs/09-七牛云对象存储对接方案.md
+storage:
+    type: aliyun
+    aliyun:
+        accessKeyId: ${aliyun.accessKeyId}
+        secretAccessKey: ${aliyun.secretAccessKey}
+        endPoint: ${aliyun.oss.endPoint}
+        bucketName: ${aliyun.oss.bucketName}
+    qiniu:
+        accessKey: 你的七牛AccessKey
+        secretKey: 你的七牛SecretKey
+        bucket: weile-image
+        privateBucket: weile-video
+        domain: https://img.example.com
+        privateDomain: https://video.example.com
+        region: z0
+        useHttps: true
+        tokenExpire: 3600
+
+# ---------------- 微信 ----------------
+wechat:
+    enabled: false
+    appId: 你的微信服务号AppId（H5 需要，小程序不需要）
+    secret: 你的微信服务号Secret
+    merchantId: 微信支付商户号
+    privateKeyPath: 微信支付密钥相对地址
+    merchantSerialNumber: 微信支付密钥对应的序列号
+    apiV3key: 微信支付apiV3key
+    notifyUrl: 微信支付回调地址
+    miniProgramAppId: 小程序AppId（H5 不需要）
+    miniProgramSecret: 小程序Secret
+
+# ---------------- 短信 ----------------
+sms:
+    enabled: false
+    endpoint: dysmsapi.aliyuncs.com
+    accessKeyId: 你的accessKeyId
+    accessKeySecret: 你的accessKeySecret
+    signName: 签名
+    templateId: 模板id
+    sdkAppId:
+
+# ---------------- 加密 ----------------
+# aes 密钥长度只能是 16 / 24 / 32 位；用于会员手机号加解密
+aes:
+    key: 1111111111111111

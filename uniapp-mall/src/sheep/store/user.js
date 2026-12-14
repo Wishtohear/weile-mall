@@ -4,6 +4,7 @@ import orderApi from '@/sheep/api/order';
 import dataApi from '@/sheep/api/data';
 import commissionApi from '@/sheep/api/commission';
 import $share from '@/sheep/platform/share';
+import $helper from '@/sheep/helper';
 import { isEmpty, cloneDeep, clone } from 'lodash';
 import cart from './cart';
 import app from './app';
@@ -72,10 +73,12 @@ const user = defineStore({
     // 获取分销商信息
     async getAgentInfo() {
       const res = await commissionApi.agent();
-      if (res.error === 0) {
-        this.agentInfo = res.data;
+      const { ok, data, msg } = $helper.unwrap(res);
+      if (ok) {
+        this.agentInfo = data;
       }
-      return Promise.resolve(res);
+      // 保持既有调用方 { error, data } 契约
+      return Promise.resolve({ error: ok ? 0 : -1, data, msg });
     },
 
     // 获取订单、优惠券等其他资产信息

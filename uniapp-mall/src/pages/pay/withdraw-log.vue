@@ -94,17 +94,22 @@
   });
   async function getList(page = 1, list_rows = 6) {
     const res = await sheep.$api.pay.withdraw.list({ list_rows, page });
-    if (res.error === 0) {
-      let logList = _.concat(state.pagination.data, res.data.data);
+    const paged = sheep.$helper.normalizePage(res);
+    if (paged.list.length > 0 || paged.total > 0) {
+      let logList = _.concat(state.pagination.data, paged.list);
       state.pagination = {
-        ...res.data,
         data: logList,
+        current_page: paged.currentPage,
+        total: paged.total,
+        last_page: paged.lastPage,
       };
       if (state.pagination.current_page < state.pagination.last_page) {
         state.loadStatus = 'more';
       } else {
         state.loadStatus = 'noMore';
       }
+    } else {
+      state.loadStatus = 'noMore';
     }
   }
   // 加载更多

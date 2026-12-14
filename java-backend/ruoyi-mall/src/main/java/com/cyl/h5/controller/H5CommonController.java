@@ -11,6 +11,10 @@ import com.ruoyi.common.annotation.Log;
 import com.ruoyi.common.core.domain.AjaxResult;
 import com.ruoyi.common.core.redis.RedisService;
 import com.ruoyi.common.enums.BusinessType;
+import com.ruoyi.common.storage.StorageKeyUtils;
+import com.ruoyi.common.storage.StorageProperties;
+import com.ruoyi.common.storage.StorageRouter;
+import com.ruoyi.common.storage.UploadToken;
 import com.ruoyi.common.utils.OssUtils;
 import com.ruoyi.system.service.ISysConfigService;
 import org.apache.commons.lang3.StringUtils;
@@ -28,6 +32,10 @@ public class H5CommonController {
 
   @Autowired
   private OssUtils ossUtils;
+  @Autowired
+  private StorageRouter storageRouter;
+  @Autowired
+  private StorageProperties storageProperties;
   @Autowired
   private AddressMapper addressMapper;
   @Autowired
@@ -93,10 +101,50 @@ public class H5CommonController {
     return AjaxResult.success(result);
   }
 
+  /**
+   * 小程序/H5 图片上传。
+   * <p>内部改为 StorageRouter，返回结构保持 {@code AjaxResult.successData(url)} 不变，
+   * 前端零改动（详见 docs/10 S1-4）。
+   */
   @PostMapping("/h5/file/upload")
   public AjaxResult uploadFile(MultipartFile file) {
-    String url = ossUtils.uploadOneFile(file);
-    return AjaxResult.successData(url);
+    String key = storageRouter.upload(file, "image", file.getContentType());
+    return AjaxResult.successData(storageRouter.getUrl(key));
+  }
+
+  /**
+   * 视频上传（大文件）。
+   * <p>走七牛云（storage.router 按 biz=video 路由），返回 key 供入库。
+   */
+  @PostMapping("/h5/file/uploadVideo")
+  public AjaxResult uploadVideo(MultipartFile file) {
+    String ext = StorageKeyUtils.extOf(file.getOriginalFilename());
+    if (!StorageKeyUtils.extAllowed(ext, storageProperties.getAllowedVideoExt())) {
+      return AjaxResult.error("不支持的视频格式：" + ext + "，仅支持 "
+          + storageProperties.getAllowedVideoExt());
+    }
+    long maxBytes = (long) storageProperties.getMaxVideoSizeMb() * 1024 * 1024;
+    if (file.getSize() > maxBytes) {
+      return AjaxResult.error("视频超过大小限制：" + storageProperties.getMaxVideoSizeMb() + "MB");
+    }
+    String key = storageRouter.upload(file, "video", file.getContentType());
+    Map<String, Object> data = new HashMap<>();
+    data.put("key", key);
+    data.put("url", storageRouter.getUrl(key));
+    data.put("size", file.getSize());
+    return AjaxResult.success(data);
+  }
+
+  /**
+   * 生成前端直传凭证（视频推荐走后端中转，本接口供后续大文件直传使用）。
+   */
+  @GetMapping("/h5/file/uploadToken")
+  public AjaxResult uploadToken(@RequestParam(required = false) String biz,
+                                @RequestParam(required = false) String ext) {
+    String bizName = StringUtils.isBlank(biz) ? "video" : biz;
+    String key = StorageKeyUtils.buildKey(bizName, StringUtils.isBlank(ext) ? "mp4" : ext);
+    UploadToken token = storageRouter.getUploadToken(key, 3600);
+    return AjaxResult.success(token);
   }
 
   @GetMapping("/no-auth/config/get")

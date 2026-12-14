@@ -173,11 +173,9 @@
       return;
     }
 
-    let { error, msg, data } = await sheep.$api.pay.withdraw.apply(payload);
-    if (error === -1) {
-      sheep.$platform.useProvider('wechat').bind();
-    }
-    if (error === 0) {
+    let res = await sheep.$api.pay.withdraw.apply(payload);
+    const { ok, msg } = sheep.$helper.unwrap(res);
+    if (ok) {
       userStore.getInfo();
       uni.showModal({
         title: '操作成功',
@@ -188,12 +186,15 @@
           res.confirm && sheep.$router.go('/pages/pay/withdraw-log');
         },
       });
+    } else {
+      sheep.$helper.toast(msg || '提现申请失败，请稍后重试');
     }
   };
 
   async function getWithdrawRules() {
-    let { error, data } = await sheep.$api.pay.withdraw.rules();
-    if (error === 0) {
+    let res = await sheep.$api.pay.withdraw.rules();
+    const { ok, data } = sheep.$helper.unwrap(res);
+    if (ok && data) {
       state.rules = data;
       state.rulesList = filterRules(state.rules);
     }

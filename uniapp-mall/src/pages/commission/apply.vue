@@ -124,9 +124,10 @@
   });
 
   async function getAgentForm() {
-    const { error, data } = await sheep.$api.commission.form();
-    state.error = error;
-    if (error === 0) {
+    const res = await sheep.$api.commission.form();
+    const { ok, data } = sheep.$helper.unwrap(res);
+    state.error = ok ? 0 : -1;
+    if (ok && data) {
       state.status = data.status;
       state.background = data.background;
       state.formList = data.form;
@@ -165,11 +166,14 @@
       return;
     }
 
-    const { error } = await sheep.$api.commission.apply({
+    const res = await sheep.$api.commission.apply({
       data: state.formList,
     });
-    if (error === 0) {
+    const { ok, msg } = sheep.$helper.unwrap(res);
+    if (ok) {
       sheep.$router.back();
+    } else {
+      sheep.$helper.toast(msg || '提交失败，请稍后重试');
     }
   }
 

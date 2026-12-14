@@ -38,28 +38,33 @@ public class MemberCouponController extends BaseController {
     @Autowired
     private MemberCouponConvert convert;
 
+    @PreAuthorize("@ss.hasPermi('act:coupon:list')")
     @PostMapping("/list")
     public ResponseEntity<Page<MemberCouponVO>> list(@RequestBody MemberCouponQuery query, Pageable page) {
         return ResponseEntity.ok(service.selectList(query, page));
     }
 
+    @PreAuthorize("@ss.hasPermi('act:coupon:list')")
     @GetMapping(value = "/{id}")
     public ResponseEntity<MemberCoupon> getInfo(@PathVariable("id") Long id) {
         return ResponseEntity.ok(service.selectById(id));
     }
 
+    @PreAuthorize("@ss.hasPermi('act:memberCoupon:add')")
     @Log(title = "用户领券记录", businessType = BusinessType.INSERT)
     @PostMapping
     public ResponseEntity<Integer> add(@RequestBody MemberCoupon memberCoupon) {
         return ResponseEntity.ok(service.insert(memberCoupon));
     }
 
+    @PreAuthorize("@ss.hasPermi('act:memberCoupon:edit')")
     @Log(title = "用户领券记录", businessType = BusinessType.UPDATE)
     @PutMapping
     public ResponseEntity<Integer> edit(@RequestBody MemberCoupon memberCoupon) {
         return ResponseEntity.ok(service.update(memberCoupon));
     }
 
+    @PreAuthorize("@ss.hasPermi('act:memberCoupon:remove')")
     @Log(title = "用户领券记录", businessType = BusinessType.DELETE)
 	@DeleteMapping("/{id}")
     public ResponseEntity<Integer> remove(@PathVariable Long id) {
