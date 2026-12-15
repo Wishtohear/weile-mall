@@ -109,6 +109,9 @@ public class VideoCommentService {
     /**
      * 小程序端：发表评论 / 回复（需登录）。
      *
+     * <p>先审后发：新评论落库为待审（{@code audit_status=0}），不计入视频评论数，
+     * 需管理端「视频评论」审核通过后才会在小程序列表展示。
+     *
      * @param videoId  视频id
      * @param content  内容
      * @param parentId 父评论id，可空（顶级传 0 或 null）
@@ -151,12 +154,12 @@ public class VideoCommentService {
         comment.setMemberId(member.getId());
         comment.setContent(text);
         comment.setParentId(pid);
-        // 默认自动通过（与 V20 脚本 DEFAULT 1 一致），管理端可后续改为拒绝/待审
-        comment.setAuditStatus(VideoComment.AUDIT_PASS);
+        // 先审后发：新评论默认待审（audit_status=0），管理员在「内容管理 → 视频评论」通过后才在小程序展示
+        comment.setAuditStatus(VideoComment.AUDIT_PENDING);
         comment.setCreateBy(member.getId());
         comment.setCreateTime(LocalDateTime.now());
         videoCommentMapper.insert(comment);
-        changeCommentCount(videoId, 1);
+        // 待审评论不计入 cms_video_case.comment_count，审核通过时由 audit() 累加
 
         VideoCommentVO vo = new VideoCommentVO();
         BeanUtils.copyProperties(comment, vo);
