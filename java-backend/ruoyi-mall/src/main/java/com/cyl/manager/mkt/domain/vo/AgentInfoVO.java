@@ -52,32 +52,32 @@ public class AgentInfoVO {
     private Integer child_order_count_0;
     /** 一级订单数 */
     private Integer child_order_count_1;
-    /** 二级订单数（首期恒为 0） */
+    /** 二级订单数（二级佣金流水对应订单，按 order_id 去重） */
     private Integer child_order_count_2;
-    /** 团队订单总数 */
+    /** 团队订单总数（一级 + 二级） */
     private Integer child_order_count_all;
 
     /** 自购订单金额 */
     private BigDecimal child_order_money_0;
     /** 一级订单金额 */
     private BigDecimal child_order_money_1;
-    /** 二级订单金额（首期恒为 0） */
+    /** 二级订单金额 */
     private BigDecimal child_order_money_2;
-    /** 团队订单总金额 */
+    /** 团队订单总金额（一级 + 二级） */
     private BigDecimal child_order_money_all;
 
-    /** 团队人数 */
+    /** 团队人数（一级 + 二级） */
     private Integer team_count;
 
     /** 团队下级人数：一级（我的团队页展示用） */
     private Integer child_user_count_1;
-    /** 团队下级人数：二级（首期为 0） */
+    /** 团队下级人数：二级（一级下线的下线，排除当前会员与一级下线） */
     private Integer child_user_count_2;
     /** 团队下级人数：合计 */
     private Integer child_user_count_all;
     /** 团队分销商人数：一级 */
     private Integer child_agent_count_1;
-    /** 团队分销商人数：二级（首期为 0） */
+    /** 团队分销商人数：二级 */
     private Integer child_agent_count_2;
     /** 团队分销商人数：合计 */
     private Integer child_agent_count_all;

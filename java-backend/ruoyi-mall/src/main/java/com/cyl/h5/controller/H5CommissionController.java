@@ -392,6 +392,9 @@ public class H5CommissionController {
             item.put("remark", StringUtils.isNotEmpty(log.getRemark())
                     ? log.getRemark()
                     : buildLogRemark(log));
+            // 层级：1 一级佣金 / 2 二级佣金
+            item.put("level", log.getLevel());
+            item.put("level_text", commissionLevelText(log.getLevel()));
             // S7 回归：佣金明细页需要展示金额与状态（原模板只有动态列表，缺这两项）
             item.put("amount", log.getAmount());
             item.put("status", log.getStatus());
@@ -414,13 +417,20 @@ public class H5CommissionController {
     }
 
     private String buildLogRemark(CommissionLog log) {
-        return "获得佣金 " + (log.getAmount() == null ? "0.00" : log.getAmount().toPlainString()) + " 元";
+        return "获得" + commissionLevelText(log.getLevel()) + " "
+                + (log.getAmount() == null ? "0.00" : log.getAmount().toPlainString()) + " 元";
+    }
+
+    private String commissionLevelText(Integer level) {
+        return level != null && level == 2 ? "二级佣金" : "一级佣金";
     }
 
     /** 分销订单视图：按模板的 order / order_item / buyer 三段结构组装。 */
     private Map<String, Object> toOrderView(CommissionLog log) {
         Map<String, Object> view = new LinkedHashMap<>();
         view.put("id", log.getId());
+        view.put("level", log.getLevel());
+        view.put("level_text", commissionLevelText(log.getLevel()));
 
         Map<String, Object> order = new LinkedHashMap<>();
         order.put("order_sn", log.getOrderNo());

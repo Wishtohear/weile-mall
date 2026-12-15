@@ -29,7 +29,7 @@ public class CommissionRule extends BaseAudit {
     @Excel(name = "一级佣金比例")
     private BigDecimal rate1;
 
-    /** 二级佣金比例（首期不做二级，保留字段） */
+    /** 二级佣金比例，如 0.0500；为 0 时不产生二级佣金 */
     @Excel(name = "二级佣金比例")
     private BigDecimal rate2;
 

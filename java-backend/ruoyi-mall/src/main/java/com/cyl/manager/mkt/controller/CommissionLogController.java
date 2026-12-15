@@ -45,6 +45,9 @@ public class CommissionLogController extends BaseController {
         if (query != null && query.getOrderNo() != null && !query.getOrderNo().isEmpty()) {
             qw.like("order_no", query.getOrderNo());
         }
+        if (query != null && query.getLevel() != null) {
+            qw.eq("level", query.getLevel());
+        }
         qw.orderByDesc("id");
         List<CommissionLog> list = commissionLogMapper.selectList(qw);
         long total = list instanceof Page ? ((Page<?>) list).getTotal() : list.size();

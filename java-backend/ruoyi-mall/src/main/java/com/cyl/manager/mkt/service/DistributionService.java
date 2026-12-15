@@ -23,6 +23,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -117,57 +118,101 @@ public class DistributionService {
         levelInfo.setName("分销商");
         vo.setLevel_info(levelInfo);
 
-        // 团队人数：直接用 ums_member.spread_uid 统计一级下线
-        QueryWrapper<Member> memberQw = new QueryWrapper<>();
-        memberQw.eq("spread_uid", memberId);
-        int teamCount = memberMapper.selectCount(memberQw).intValue();
-        vo.setTeam_count(teamCount);
-        vo.setChild_user_count_1(teamCount);
-        vo.setChild_user_count_2(0);
-        vo.setChild_user_count_all(teamCount);
-
-        // 团队分销商人数（一级下线中已成为正常分销商的人数，首期不做二级）
-        int agentCount = 0;
-        if (teamCount > 0) {
-            QueryWrapper<Member> childQw = new QueryWrapper<>();
-            childQw.select("id").eq("spread_uid", memberId);
-            List<Object> childIds = memberMapper.selectObjs(childQw);
-            if (childIds != null && !childIds.isEmpty()) {
-                QueryWrapper<Distributor> distQw = new QueryWrapper<>();
-                distQw.in("member_id", childIds);
-                distQw.eq("status", Distributor.STATUS_NORMAL);
-                agentCount = distributorMapper.selectCount(distQw).intValue();
+        // 团队人数：用 ums_member.spread_uid 两跳统计一级/二级下线
+        QueryWrapper<Member> firstQw = new QueryWrapper<>();
+        firstQw.select("id").eq("spread_uid", memberId);
+        List<Object> firstObjs = memberMapper.selectObjs(firstQw);
+        List<Long> firstIds = new ArrayList<>();
+        if (firstObjs != null) {
+            for (Object o : firstObjs) {
+                Long id = toLong(o);
+                if (id != null) {
+                    firstIds.add(id);
+                }
             }
         }
-        vo.setChild_agent_count_1(agentCount);
-        vo.setChild_agent_count_2(0);
-        vo.setChild_agent_count_all(agentCount);
+        int teamCount1 = firstIds.size();
 
-        // 订单/金额统计：从佣金流水汇总（首期只统计一级）
+        // 二级下线：spread_uid 指向一级下线，排除当前会员本人以及已计入一级的会员
+        List<Long> secondIds = new ArrayList<>();
+        if (!firstIds.isEmpty()) {
+            QueryWrapper<Member> secondQw = new QueryWrapper<>();
+            secondQw.select("id").in("spread_uid", firstIds);
+            List<Object> secondObjs = memberMapper.selectObjs(secondQw);
+            if (secondObjs != null) {
+                for (Object o : secondObjs) {
+                    Long id = toLong(o);
+                    if (id != null && !id.equals(memberId) && !firstIds.contains(id)) {
+                        secondIds.add(id);
+                    }
+                }
+            }
+        }
+        int teamCount2 = secondIds.size();
+        vo.setTeam_count(teamCount1 + teamCount2);
+        vo.setChild_user_count_1(teamCount1);
+        vo.setChild_user_count_2(teamCount2);
+        vo.setChild_user_count_all(teamCount1 + teamCount2);
+
+        // 团队分销商人数：一级/二级下线中已成为正常分销商的人数
+        int agentCount1 = countNormalAgents(firstIds);
+        int agentCount2 = countNormalAgents(secondIds);
+        vo.setChild_agent_count_1(agentCount1);
+        vo.setChild_agent_count_2(agentCount2);
+        vo.setChild_agent_count_all(agentCount1 + agentCount2);
+
+        // 订单/金额统计：从佣金流水按 level 分别汇总一级、二级
         fillOrderStatistics(vo, distributor.getId());
         return vo;
     }
 
     /**
-     * 从佣金流水汇总团队订单数与金额。
+     * 统计指定会员集合中「正常状态」的分销商数量。
+     */
+    private int countNormalAgents(List<Long> memberIds) {
+        if (memberIds == null || memberIds.isEmpty()) {
+            return 0;
+        }
+        QueryWrapper<Distributor> distQw = new QueryWrapper<>();
+        distQw.in("member_id", memberIds);
+        distQw.eq("status", Distributor.STATUS_NORMAL);
+        return distributorMapper.selectCount(distQw).intValue();
+    }
+
+    /**
+     * 从佣金流水按层级（level）汇总团队订单数与金额。
      */
     private void fillOrderStatistics(AgentInfoVO vo, Long distributorId) {
         QueryWrapper<CommissionLog> qw = new QueryWrapper<>();
         qw.eq("distributor_id", distributorId);
-        qw.select("IFNULL(COUNT(DISTINCT order_id),0) AS cnt",
-                "IFNULL(SUM(order_amount),0) AS money",
-                "IFNULL(SUM(amount),0) AS commission");
+        qw.select("level AS lvl",
+                "IFNULL(COUNT(DISTINCT order_id),0) AS cnt",
+                "IFNULL(SUM(order_amount),0) AS money");
+        qw.groupBy("level");
         List<Map<String, Object>> rows = commissionLogMapper.selectMaps(qw);
-        if (rows.isEmpty() || rows.get(0) == null) {
-            return;
+        int cnt1 = 0;
+        int cnt2 = 0;
+        BigDecimal money1 = BigDecimal.ZERO;
+        BigDecimal money2 = BigDecimal.ZERO;
+        for (Map<String, Object> row : rows) {
+            if (row == null) {
+                continue;
+            }
+            int lvl = toInt(row.get("lvl"));
+            if (lvl == 2) {
+                cnt2 += toInt(row.get("cnt"));
+                money2 = money2.add(toDecimal(row.get("money")));
+            } else {
+                cnt1 += toInt(row.get("cnt"));
+                money1 = money1.add(toDecimal(row.get("money")));
+            }
         }
-        Map<String, Object> row = rows.get(0);
-        int cnt = toInt(row.get("cnt"));
-        BigDecimal money = toDecimal(row.get("money"));
-        vo.setChild_order_count_1(cnt);
-        vo.setChild_order_count_all(cnt);
-        vo.setChild_order_money_1(money);
-        vo.setChild_order_money_all(money);
+        vo.setChild_order_count_1(cnt1);
+        vo.setChild_order_count_2(cnt2);
+        vo.setChild_order_count_all(cnt1 + cnt2);
+        vo.setChild_order_money_1(money1);
+        vo.setChild_order_money_2(money2);
+        vo.setChild_order_money_all(money1.add(money2));
     }
 
     private BigDecimal sumWithdrawing(Long memberId) {
@@ -288,13 +333,17 @@ public class DistributionService {
     }
 
     /**
-     * 按订单实付金额计算一级佣金。
+     * 按订单实付金额计算一级、二级佣金。
+     *
+     * <p>一级：买家的直接上级（{@code buyer.spread_uid}）为正常分销商时，按其等级规则 {@code rate1} 入佣；
+     * 二级：一级上级的直接上级（{@code parent.spread_uid}）为正常分销商时，按其等级规则 {@code rate2} 入佣。
+     * 两级各自按 {@code order_id + level} 幂等，{@code rate <= 0} 时不生成对应层级。
      *
      * @param memberId    下单会员
      * @param orderId     订单id
      * @param orderNo     订单号
      * @param orderAmount 订单实付金额
-     * @return 生成的佣金流水；若无上级或无有效规则则不生成，返回 null
+     * @return 生成的一级佣金流水；若无上级或无有效规则则不生成，返回 null
      */
     @Transactional(rollbackFor = Exception.class)
     public CommissionLog createCommissionForOrder(Long memberId, Long orderId, String orderNo,
@@ -321,33 +370,93 @@ public class DistributionService {
             return null;
         }
         CommissionRule rule = matchRule(parent.getLevel());
-        if (rule == null || rule.getRate1() == null
-                || rule.getRate1().compareTo(BigDecimal.ZERO) <= 0) {
+        BigDecimal base = orderAmount == null ? BigDecimal.ZERO : orderAmount;
+        CommissionLog firstLog = null;
+        if (rule != null && rule.getRate1() != null
+                && rule.getRate1().compareTo(BigDecimal.ZERO) > 0) {
+            BigDecimal amount = base.multiply(rule.getRate1()).setScale(2, BigDecimal.ROUND_HALF_UP);
+            if (amount.compareTo(BigDecimal.ZERO) > 0) {
+                firstLog = new CommissionLog();
+                firstLog.setDistributorId(parent.getId());
+                firstLog.setMemberId(parentId);
+                firstLog.setFromMemberId(memberId);
+                firstLog.setOrderId(orderId);
+                firstLog.setOrderNo(orderNo);
+                firstLog.setOrderAmount(base);
+                firstLog.setRate(rule.getRate1());
+                firstLog.setAmount(amount);
+                firstLog.setLevel(1);
+                firstLog.setStatus(CommissionLog.STATUS_PENDING);
+                firstLog.setCreateTime(LocalDateTime.now());
+                firstLog.setCreateBy(memberId);
+                commissionLogMapper.insert(firstLog);
+
+                // 累计佣金与冻结佣金同时增加
+                updateCommissionAmount(parent, amount);
+            }
+        }
+        // 二级佣金：一级上级的直接上级（parent.spread_uid）
+        createSecondLevelCommission(memberId, parentId, orderId, orderNo, base);
+        return firstLog;
+    }
+
+    /**
+     * 生成二级佣金流水（待结算，独立幂等）。
+     */
+    private CommissionLog createSecondLevelCommission(Long buyerId, Long parentId,
+                                                      Long orderId, String orderNo, BigDecimal base) {
+        if (orderId != null) {
+            LambdaQueryWrapper<CommissionLog> existQw = new LambdaQueryWrapper<>();
+            existQw.eq(CommissionLog::getOrderId, orderId);
+            existQw.eq(CommissionLog::getLevel, 2);
+            existQw.last("LIMIT 1");
+            CommissionLog exists = commissionLogMapper.selectOne(existQw);
+            if (exists != null) {
+                return exists;
+            }
+        }
+        Member parentMember = memberMapper.selectById(parentId);
+        if (parentMember == null || parentMember.getSpreadUid() == null
+                || parentMember.getSpreadUid() == 0L) {
             return null;
         }
-        BigDecimal base = orderAmount == null ? BigDecimal.ZERO : orderAmount;
-        BigDecimal amount = base.multiply(rule.getRate1()).setScale(2, BigDecimal.ROUND_HALF_UP);
+        Long secondParentId = parentMember.getSpreadUid();
+        // 边界：二级受益人不能是下单人本人或一级上级本人（防自买/环）
+        if (secondParentId.equals(buyerId) || secondParentId.equals(parentId)) {
+            return null;
+        }
+        Distributor secondParent = findByMemberId(secondParentId);
+        if (secondParent == null || secondParent.getStatus() == null
+                || secondParent.getStatus() != Distributor.STATUS_NORMAL) {
+            return null;
+        }
+        CommissionRule rule = matchRule(secondParent.getLevel());
+        if (rule == null || rule.getRate2() == null
+                || rule.getRate2().compareTo(BigDecimal.ZERO) <= 0) {
+            return null;
+        }
+        BigDecimal amount = base.multiply(rule.getRate2()).setScale(2, BigDecimal.ROUND_HALF_UP);
         if (amount.compareTo(BigDecimal.ZERO) <= 0) {
             return null;
         }
 
         CommissionLog log = new CommissionLog();
-        log.setDistributorId(parent.getId());
-        log.setMemberId(parentId);
-        log.setFromMemberId(memberId);
+        log.setDistributorId(secondParent.getId());
+        log.setMemberId(secondParentId);
+        log.setFromMemberId(buyerId);
         log.setOrderId(orderId);
         log.setOrderNo(orderNo);
         log.setOrderAmount(base);
-        log.setRate(rule.getRate1());
+        log.setRate(rule.getRate2());
         log.setAmount(amount);
-        log.setLevel(1);
+        log.setLevel(2);
         log.setStatus(CommissionLog.STATUS_PENDING);
+        log.setRemark("二级佣金");
         log.setCreateTime(LocalDateTime.now());
-        log.setCreateBy(memberId);
+        log.setCreateBy(buyerId);
         commissionLogMapper.insert(log);
 
-        // 累计佣金与冻结佣金同时增加
-        updateCommissionAmount(parent, amount);
+        updateCommissionAmount(secondParent, amount);
         return log;
     }
 
@@ -560,6 +669,20 @@ public class DistributionService {
             return ((Number) o).intValue();
         }
         return Integer.parseInt(o.toString());
+    }
+
+    private static Long toLong(Object o) {
+        if (o == null) {
+            return null;
+        }
+        if (o instanceof Number) {
+            return ((Number) o).longValue();
+        }
+        try {
+            return Long.parseLong(o.toString());
+        } catch (NumberFormatException e) {
+            return null;
+        }
     }
 
     private static BigDecimal toDecimal(Object o) {
