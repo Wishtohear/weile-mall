@@ -57,6 +57,16 @@
         </view>
       </view>
     </view>
+    <!-- 一级 / 二级成员切换 -->
+    <su-sticky bgColor="#fff">
+      <su-tabs
+        :list="teamTabs"
+        :scrollable="false"
+        :current="state.currentTab"
+        @change="onTabsChange"
+      >
+      </su-tabs>
+    </su-sticky>
     <view class="list-box">
       <uni-list :border="false">
         <uni-list-chat
@@ -65,7 +75,7 @@
           :avatar-circle="true"
           :title="item.nickname"
           :avatar="sheep.$url.cdn(item.avatar)"
-          :note="filterUserNum(item.agent?.child_user_count_1)"
+          :note="itemNote(item)"
         >
           <view class="chat-custom-right">
             <view v-if="item.agent?.level_info" class="tag-box ss-flex ss-col-center">
@@ -114,7 +124,24 @@
       last_page: 1,
     },
     loadStatus: '',
+    currentTab: 0,
   });
+
+  const teamTabs = [
+    { name: '一级成员', value: 1 },
+    { name: '二级成员', value: 2 },
+  ];
+
+  function onTabsChange(e) {
+    state.pagination = {
+      data: [],
+      current_page: 1,
+      total: 1,
+      last_page: 1,
+    };
+    state.currentTab = e.index;
+    getTeamList();
+  }
 
   function filterUserNum(num) {
     if (_.isNil(num)) {
@@ -123,11 +150,20 @@
     return `下级团队${num}人`;
   }
 
+  // 一级成员展示其下级人数；二级成员展示来自哪位一级成员
+  function itemNote(item) {
+    if (Number(item.level) === 2) {
+      return item.referrer_nickname ? `来自 ${item.referrer_nickname}` : '';
+    }
+    return filterUserNum(item.agent?.child_user_count_1);
+  }
+
   async function getTeamList(page = 1, list_rows = 8) {
     state.loadStatus = 'loading';
     let res = await sheep.$api.commission.team({
       list_rows,
       page,
+      level: teamTabs[state.currentTab].value,
     });
     const paged = sheep.$helper.normalizePage(res);
     if (paged.list.length > 0 || paged.total > 0) {
