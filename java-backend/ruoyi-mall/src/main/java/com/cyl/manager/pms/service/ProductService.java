@@ -9,6 +9,7 @@ import cn.hutool.json.JSONUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.cyl.h5.domain.vo.ProductDetailVO;
+import com.cyl.h5.domain.vo.ProductServiceVO;
 import com.cyl.manager.pms.convert.ProductConvert;
 import com.cyl.manager.pms.domain.entity.Sku;
 import com.cyl.manager.pms.domain.entity.ProductParam;
@@ -50,6 +51,11 @@ public class ProductService {
     private ProductConvert convert;
     @Autowired
     private com.ruoyi.common.storage.StorageRouter storageRouter;
+    @Autowired
+    private com.ruoyi.system.service.ISysConfigService sysConfigService;
+
+    /** 服务保障配置项（sys_config.mall.productService） */
+    private static final String CFG_PRODUCT_SERVICE = "mall.productService";
 
     /**
      * 查询商品信息
@@ -227,6 +233,36 @@ public class ProductService {
         // 视频字段库里存 key，出参补完整地址（兼容历史完整 URL）
         res.setVideoUrlFull(storageRouter.getUrl(d.getVideoUrl()));
         res.setVideoCoverFull(storageRouter.getUrl(d.getVideoCover()));
+        res.setService(loadServices());
         return res;
+    }
+
+    /**
+     * 读取服务保障配置（sys_config.mall.productService）。
+     * 配置缺失/非法 JSON 降级为空列表，不影响详情主流程；图标补完整地址。
+     */
+    private List<ProductServiceVO> loadServices() {
+        List<ProductServiceVO> result = new ArrayList<>();
+        String json = sysConfigService.selectConfigByKey(CFG_PRODUCT_SERVICE);
+        if (StringUtils.isBlank(json)) {
+            return result;
+        }
+        try {
+            List<ProductServiceVO> list = com.alibaba.fastjson.JSON.parseArray(json, ProductServiceVO.class);
+            if (list == null) {
+                return result;
+            }
+            for (ProductServiceVO it : list) {
+                if (it == null) {
+                    continue;
+                }
+                it.setImageFull(storageRouter.getUrl(it.getImage()));
+                result.add(it);
+            }
+        } catch (Exception e) {
+            log.warn("[product] 配置 {} 解析失败，服务保障已降级为空：{}", CFG_PRODUCT_SERVICE, e.getMessage());
+            return new ArrayList<>();
+        }
+        return result;
     }
 }
