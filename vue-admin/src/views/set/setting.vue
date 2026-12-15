@@ -195,6 +195,53 @@
       </el-form-item>
     </el-form>
 
+    <!-- VR 演示厅：背景音乐 + 调色盘（sys_config.mall.vr，V27） -->
+    <el-form v-else-if="activeKey === CFG_VR" label-width="140px" class="mt20">
+      <el-alert
+        type="info"
+        :closable="false"
+        title="VR 演示厅配置"
+        description="背景音乐用于 VR 页右下角音乐开关；调色盘为右下角配色工具的色板（原色留空表示不叠加色调）。"
+        class="mb20"
+      />
+      <el-form-item label="背景音乐">
+        <video-upload v-model="vrCfg.bgmUrl"/>
+        <div class="text-gray fs12">留空则音乐按钮提示「暂未配置背景音乐」</div>
+      </el-form-item>
+      <el-form-item label="音乐名称">
+        <el-input v-model="vrCfg.bgmName" placeholder="如 轻音乐·空间" maxlength="30" show-word-limit/>
+      </el-form-item>
+      <el-form-item label="调色盘色板">
+        <el-table :data="vrCfg.palette" border size="small" style="width: 100%">
+          <el-table-column label="色板预览" width="110" align="center">
+            <template slot-scope="scope">
+              <span
+                class="color-dot"
+                :style="{ background: scope.row.color || 'transparent', border: scope.row.color ? 'none' : '1px dashed #c0c4cc' }"
+              ></span>
+            </template>
+          </el-table-column>
+          <el-table-column label="名称" width="180">
+            <template slot-scope="scope">
+              <el-input v-model="scope.row.name" size="small" placeholder="如 暖白"/>
+            </template>
+          </el-table-column>
+          <el-table-column label="颜色">
+            <template slot-scope="scope">
+              <el-color-picker v-model="scope.row.color" size="small"/>
+              <el-input v-model="scope.row.color" size="small" placeholder="如 #F3E9DA" class="ml10 color-input"/>
+            </template>
+          </el-table-column>
+          <el-table-column label="操作" width="80" align="center">
+            <template slot-scope="scope">
+              <el-button type="text" class="text-danger" @click="vrCfg.palette.splice(scope.$index, 1)">删除</el-button>
+            </template>
+          </el-table-column>
+        </el-table>
+        <el-button icon="el-icon-plus" class="mt20" @click="addVrColor">添加色板</el-button>
+      </el-form-item>
+    </el-form>
+
     <!-- 原有富文本配置（客服/隐私/常见问题/关于我们）保持不变 -->
     <template v-else>
       <Editor v-model="currentConfig.configValue" placeholder="请输入内容" type="url"></Editor>
@@ -218,6 +265,7 @@ const CFG_HOME_VIDEO_PROMO = 'mall.homeVideoPromo'
 const CFG_HOME_INTRO_VIDEO = 'mall.homeIntroVideo'
 const CFG_COMMENT = 'mall.comment'
 const CFG_VIDEO_DOWNLOAD = 'mall.videoDownload'
+const CFG_VR = 'mall.vr'
 
 function emptyCommentCfg() {
   return {sensitiveWordsText: '', maxContentLength: 1000, maxPerMinute: 5, maxPerDay: 50}
@@ -225,6 +273,21 @@ function emptyCommentCfg() {
 
 function emptyDownloadCfg() {
   return {maxPerDay: 0}
+}
+
+function emptyVrCfg() {
+  return {
+    bgmUrl: '',
+    bgmName: '',
+    palette: [
+      {name: '原色', color: ''},
+      {name: '暖白', color: '#F3E9DA'},
+      {name: '奶油', color: '#F2E2C4'},
+      {name: '雾灰', color: '#D9D9D9'},
+      {name: '深灰', color: '#8C8C8C'},
+      {name: '胡桃', color: '#7A5230'},
+    ],
+  }
 }
 
 function emptyCompanyCard() {
@@ -266,6 +329,7 @@ export default {
       CFG_HOME_INTRO_VIDEO,
       CFG_COMMENT,
       CFG_VIDEO_DOWNLOAD,
+      CFG_VR,
       activeKey: 'mall.contact',
       tabList: [
         {label: '客服配置', value: 'mall.contact'},
@@ -280,6 +344,7 @@ export default {
         {label: '介绍横卡', value: CFG_HOME_INTRO_VIDEO},
         {label: '评论配置', value: CFG_COMMENT},
         {label: '下载配置', value: CFG_VIDEO_DOWNLOAD},
+        {label: 'VR演示厅', value: CFG_VR},
       ],
       configList: [],
       currentConfig: {
@@ -294,6 +359,7 @@ export default {
       introVideo: emptyIntroVideo(),
       commentCfg: emptyCommentCfg(),
       downloadCfg: emptyDownloadCfg(),
+      vrCfg: emptyVrCfg(),
       saving: false,
     }
   },
@@ -333,6 +399,16 @@ export default {
         const parsed = safeParse(value, {})
         this.downloadCfg = {
           maxPerDay: parsed.maxPerDay != null ? parsed.maxPerDay : 0,
+        }
+      } else if (this.activeKey === CFG_VR) {
+        const parsed = safeParse(value, {})
+        const palette = Array.isArray(parsed.palette) && parsed.palette.length
+          ? parsed.palette.map(it => ({name: it.name || '', color: it.color || ''}))
+          : emptyVrCfg().palette
+        this.vrCfg = {
+          bgmUrl: parsed.bgmUrl || '',
+          bgmName: parsed.bgmName || '',
+          palette,
         }
       }
     },
@@ -390,6 +466,15 @@ export default {
       if (this.activeKey === CFG_VIDEO_DOWNLOAD) {
         return JSON.stringify({maxPerDay: this.downloadCfg.maxPerDay})
       }
+      if (this.activeKey === CFG_VR) {
+        return JSON.stringify({
+          bgmUrl: this.vrCfg.bgmUrl || '',
+          bgmName: this.vrCfg.bgmName || '',
+          palette: (this.vrCfg.palette || [])
+            .filter(it => it && (it.name || it.color))
+            .map(it => ({name: it.name || '', color: it.color || ''})),
+        })
+      }
       return this.currentConfig.configValue
     },
     // 保存前的业务校验：给出明确错误信息，不静默失败
@@ -442,6 +527,9 @@ export default {
     },
     addMenu() {
       this.homeMenus.push({title: '', subTitle: '', icon: '', url: '', highlight: false})
+    },
+    addVrColor() {
+      this.vrCfg.palette.push({name: '', color: ''})
     }
   },
   created() {
@@ -468,5 +556,17 @@ export default {
 
 .text-danger {
   color: #f56c6c;
+}
+.color-dot {
+  display: inline-block;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  vertical-align: middle;
+  background: #ffffff;
+}
+.color-input {
+  width: 140px;
+  margin-left: 10px;
 }
 </style>
