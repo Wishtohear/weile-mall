@@ -11,10 +11,11 @@ import com.baomidou.mybatisplus.annotation.TableName;
 /**
  * 会员账户表对象 ums_member_account
  *
- * <p>两套账本：
+ * <p>三套账本：
  * <ul>
  *   <li>积分（{@code integralBalance}）——原有，用于积分商城/抵扣</li>
  *   <li>点数（{@code pointBalance}）——参考图「已用点数 / 总点数」，与积分不互通</li>
+ *   <li>钱包余额（{@code moneyBalance}）——佣金转余额入账（V26）</li>
  * </ul>
  *
  * @author zcc
@@ -47,6 +48,10 @@ public class MemberAccount {
     /** 累计获得点数 */
     @Excel(name = "累计获得点数")
     private BigDecimal pointTotal;
+
+    /** 钱包余额（元），佣金转余额入账 */
+    @Excel(name = "钱包余额")
+    private BigDecimal moneyBalance;
 
     /** 修改时间 */
     private LocalDateTime updateTime;

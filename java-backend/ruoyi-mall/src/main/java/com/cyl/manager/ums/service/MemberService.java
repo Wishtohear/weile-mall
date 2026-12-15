@@ -21,6 +21,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -45,6 +46,10 @@ public class MemberService {
 
     @Autowired
     private AftersaleMapper aftersaleMapper;
+    @Autowired
+    private com.cyl.manager.ums.mapper.MemberAccountMapper memberAccountMapper;
+    @Autowired
+    private com.cyl.manager.mkt.mapper.DistributorMapper distributorMapper;
 
     /**
      * 查询会员信息
@@ -95,7 +100,44 @@ public class MemberService {
         if (query.getStatus() != null){
             qw.eq("status", query.getStatus());
         }
-        return memberMapper.selectList(qw);
+        List<Member> list = memberMapper.selectList(qw);
+        fillAccountFields(list);
+        return list;
+    }
+
+    /**
+     * 列表补充钱包余额与累计佣金（管理端会员列表展示用，避免显示写死的 0.00）。
+     */
+    private void fillAccountFields(List<Member> list) {
+        if (list == null || list.isEmpty()) {
+            return;
+        }
+        List<Long> ids = list.stream().map(Member::getId).filter(it -> it != null)
+                .collect(java.util.stream.Collectors.toList());
+        if (ids.isEmpty()) {
+            return;
+        }
+        java.util.Map<Long, BigDecimal> moneyMap = new java.util.HashMap<>();
+        for (com.cyl.manager.ums.domain.entity.MemberAccount acc
+                : memberAccountMapper.selectBatchIds(ids)) {
+            if (acc != null && acc.getMemberId() != null) {
+                moneyMap.put(acc.getMemberId(), acc.getMoneyBalance() == null
+                        ? BigDecimal.ZERO : acc.getMoneyBalance());
+            }
+        }
+        java.util.Map<Long, BigDecimal> commissionMap = new java.util.HashMap<>();
+        QueryWrapper<com.cyl.manager.mkt.domain.entity.Distributor> dq = new QueryWrapper<>();
+        dq.in("member_id", ids);
+        for (com.cyl.manager.mkt.domain.entity.Distributor d : distributorMapper.selectList(dq)) {
+            if (d != null && d.getMemberId() != null) {
+                commissionMap.put(d.getMemberId(), d.getTotalCommission() == null
+                        ? BigDecimal.ZERO : d.getTotalCommission());
+            }
+        }
+        for (Member m : list) {
+            m.setMoneyBalance(moneyMap.getOrDefault(m.getId(), BigDecimal.ZERO));
+            m.setTotalCommission(commissionMap.getOrDefault(m.getId(), BigDecimal.ZERO));
+        }
     }
 
     /**

@@ -19,6 +19,9 @@ public class MemberAccountVO  {
    /** 历史总共积分 */
     @Excel(name = "历史总共积分")
     private BigDecimal totalIntegralBalance;
+   /** 钱包余额（元） */
+    @Excel(name = "钱包余额")
+    private BigDecimal moneyBalance;
    /** 修改时间 */
     private LocalDateTime updateTime;
    /** 创建时间 */

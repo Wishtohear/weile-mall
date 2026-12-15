@@ -3,6 +3,8 @@ package com.cyl.manager.ums.domain.entity;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import com.baomidou.mybatisplus.annotation.TableField;
+import com.baomidou.mybatisplus.annotation.TableName;
 import com.ruoyi.common.annotation.Excel;
 import com.ruoyi.common.core.domain.BaseAudit;
 import lombok.Data;
@@ -84,5 +86,13 @@ public class Member extends BaseAudit {
     /** 用户剩余积分 */
     @Excel(name = "用户剩余积分")
     private BigDecimal integral;
+
+    /** 钱包余额（来自 ums_member_account.money_balance，非表字段，管理端列表展示用） */
+    @TableField(exist = false)
+    private BigDecimal moneyBalance;
+
+    /** 累计佣金（来自 ums_distributor.total_commission，非表字段，管理端列表展示用） */
+    @TableField(exist = false)
+    private BigDecimal totalCommission;
 
 }

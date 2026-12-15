@@ -75,4 +75,8 @@ public class MemberVO extends BaseAudit {
     private BigDecimal pointTotal;
     /** 总积分（来自 ums_member_account.total_integral_balance） */
     private BigDecimal integralTotal;
+    /** 钱包余额（来自 ums_member_account.money_balance，V26） */
+    private BigDecimal moneyBalance;
+    /** 钱包余额别名（小程序页面历史读 userInfo.money） */
+    private BigDecimal money;
 }

@@ -12,6 +12,7 @@ import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 import org.springframework.web.bind.annotation.*;
 
+import java.math.BigDecimal;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -31,6 +32,38 @@ public class H5MemberExtraController {
     private MemberFavoriteService memberFavoriteService;
     @Autowired
     private MemberApplyService memberApplyService;
+    @Autowired
+    private com.cyl.manager.ums.service.MemberWalletService memberWalletService;
+
+    // ------------------------------------------------------------------
+    // 钱包（余额）
+    // ------------------------------------------------------------------
+
+    /**
+     * 钱包余额与明细（V26：佣金转余额入账后的余额与流水）。
+     *
+     * <p>查询参数：{@code tab=all|income|expense}、{@code start/end}（yyyy-MM-dd HH:mm:ss）、
+     * {@code page/size}（0 基）；返回 {@code {balance, income, expense, content, totalElements, totalPages, number, size}}。
+     */
+    @GetMapping("/wallet")
+    public AjaxResult wallet(@RequestParam(required = false) String tab,
+                             @RequestParam(required = false) String start,
+                             @RequestParam(required = false) String end,
+                             Pageable page) {
+        Long memberId = requiredMemberId();
+        PageImpl<Map<String, Object>> logs = memberWalletService.myWalletLogs(memberId, tab, start, end, page);
+        Map<String, BigDecimal> sum = memberWalletService.walletSummary(memberId);
+        Map<String, Object> data = new java.util.LinkedHashMap<>();
+        data.put("balance", memberWalletService.getBalance(memberId));
+        data.put("income", sum.get("income"));
+        data.put("expense", sum.get("expense"));
+        data.put("content", logs.getContent());
+        data.put("totalElements", logs.getTotalElements());
+        data.put("totalPages", logs.getTotalPages());
+        data.put("number", logs.getNumber());
+        data.put("size", logs.getSize());
+        return AjaxResult.successData(data);
+    }
 
     // ------------------------------------------------------------------
     // 收藏

@@ -50,6 +50,8 @@ public class DistributionService {
     private MemberMapper memberMapper;
     @Autowired
     private com.cyl.manager.oms.mapper.OrderMapper orderMapper;
+    @Autowired
+    private com.cyl.manager.ums.service.MemberWalletService memberWalletService;
 
     // ------------------------------------------------------------------
     // 分销商信息
@@ -612,10 +614,10 @@ public class DistributionService {
     // ------------------------------------------------------------------
 
     /**
-     * 佣金转余额。
+     * 佣金转余额：从「已结算佣金」划转到会员钱包余额，并写入余额流水。
      *
-     * <p>首期简化：把「已结算佣金」标记为已划转并清零，
-     * 真正的余额入账在会员钱包体系（属后续批次）。
+     * <p>两步在同一事务：① 分销商 {@code settled_commission} 扣减；② 会员
+     * {@code ums_member_account.money_balance} 增加 + {@code ums_member_balance_log} 记一条。
      *
      * @param memberId 会员id
      * @param amount   划转金额
@@ -641,6 +643,8 @@ public class DistributionService {
         uw.set("settled_commission", settled.subtract(amount));
         uw.set("update_time", LocalDateTime.now());
         distributorMapper.update(null, uw);
+        // 真实入账到钱包余额 + 记余额流水
+        memberWalletService.creditCommissionTransfer(memberId, amount, "佣金转余额");
     }
 
     private static String statusText(Integer status) {

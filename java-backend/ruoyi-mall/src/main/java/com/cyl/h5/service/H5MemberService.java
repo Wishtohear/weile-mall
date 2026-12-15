@@ -298,12 +298,18 @@ public class H5MemberService {
             memberVO.setPointUsed(account.getPointUsed());
             memberVO.setPointTotal(account.getPointTotal());
             memberVO.setIntegralTotal(account.getTotalIntegralBalance());
+            java.math.BigDecimal money = account.getMoneyBalance() == null
+                    ? java.math.BigDecimal.ZERO : account.getMoneyBalance();
+            memberVO.setMoneyBalance(money);
+            memberVO.setMoney(money);
         } else {
             // 账户尚未创建时返回 0，避免前端显示 undefined
             memberVO.setPointBalance(java.math.BigDecimal.ZERO);
             memberVO.setPointUsed(java.math.BigDecimal.ZERO);
             memberVO.setPointTotal(java.math.BigDecimal.ZERO);
             memberVO.setIntegralTotal(java.math.BigDecimal.ZERO);
+            memberVO.setMoneyBalance(java.math.BigDecimal.ZERO);
+            memberVO.setMoney(java.math.BigDecimal.ZERO);
         }
         return memberVO;
     }
