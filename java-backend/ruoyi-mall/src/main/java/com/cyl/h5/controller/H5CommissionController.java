@@ -231,19 +231,67 @@ public class H5CommissionController {
     /**
      * 我的团队（commission/team）。
      *
-     * <p>基于 `ums_member.spread_uid` 的一级下线列表。
+     * <p>基于 {@code ums_member.spread_uid} 的下线列表：
+     * {@code level=1}（默认）返回一级下线，{@code level=2} 返回二级下线（一级下线的下线），
+     * 二级成员项额外带 {@code referrer_nickname}（一级下线/中间人昵称）。
      */
     @GetMapping("/commission/agent/team")
-    public ResponseEntity<PageImpl<Map<String, Object>>> team(Pageable page) {
+    public ResponseEntity<PageImpl<Map<String, Object>>> team(@RequestParam(required = false) Integer level,
+                                                              Pageable page) {
         Member member = requiredMember();
+        int lv = level != null && level == 2 ? 2 : 1;
         if (page != null) {
             com.github.pagehelper.PageHelper.startPage(page.getPageNumber() + 1, page.getPageSize());
         }
         com.baomidou.mybatisplus.core.conditions.query.QueryWrapper<Member> qw =
                 new com.baomidou.mybatisplus.core.conditions.query.QueryWrapper<>();
-        qw.eq("spread_uid", member.getId());
-        qw.orderByDesc("spread_time");
-        List<Member> members = memberMapper.selectList(qw);
+        List<Member> members;
+        // 二级成员的直接上级（一级下线）昵称：会员id -> 昵称
+        Map<Long, String> referrerNickMap = new HashMap<>();
+        if (lv == 1) {
+            qw.eq("spread_uid", member.getId());
+            qw.orderByDesc("spread_time");
+            members = memberMapper.selectList(qw);
+        } else {
+            com.baomidou.mybatisplus.core.conditions.query.QueryWrapper<Member> firstQw =
+                    new com.baomidou.mybatisplus.core.conditions.query.QueryWrapper<>();
+            firstQw.select("id").eq("spread_uid", member.getId());
+            List<Object> firstObjs = memberMapper.selectObjs(firstQw);
+            List<Long> firstIds = new ArrayList<>();
+            if (firstObjs != null) {
+                for (Object o : firstObjs) {
+                    if (o != null) {
+                        try {
+                            firstIds.add(Long.parseLong(o.toString()));
+                        } catch (NumberFormatException ignore) {
+                            // 非数字 id 忽略
+                        }
+                    }
+                }
+            }
+            if (firstIds.isEmpty()) {
+                members = new ArrayList<>();
+            } else {
+                com.baomidou.mybatisplus.core.conditions.query.QueryWrapper<Member> secondQw =
+                        new com.baomidou.mybatisplus.core.conditions.query.QueryWrapper<>();
+                secondQw.in("spread_uid", firstIds);
+                secondQw.ne("id", member.getId());
+                secondQw.notIn("id", firstIds);
+                secondQw.orderByDesc("spread_time");
+                members = memberMapper.selectList(secondQw);
+                if (!members.isEmpty()) {
+                    com.baomidou.mybatisplus.core.conditions.query.QueryWrapper<Member> refQw =
+                            new com.baomidou.mybatisplus.core.conditions.query.QueryWrapper<>();
+                    refQw.select("id", "nickname").in("id", firstIds);
+                    List<Member> refs = memberMapper.selectList(refQw);
+                    if (refs != null) {
+                        for (Member r : refs) {
+                            referrerNickMap.put(r.getId(), r.getNickname());
+                        }
+                    }
+                }
+            }
+        }
         long total = members instanceof Page ? ((Page<?>) members).getTotal() : members.size();
 
         List<Map<String, Object>> views = new ArrayList<>();
@@ -254,6 +302,12 @@ public class H5CommissionController {
             item.put("avatar", m.getAvatar());
             item.put("create_time", m.getSpreadTime() == null ? null
                     : m.getSpreadTime().toString().replace('T', ' '));
+            item.put("level", lv);
+            if (lv == 2) {
+                Long refId = m.getSpreadUid();
+                item.put("referrer_id", refId);
+                item.put("referrer_nickname", refId == null ? "" : referrerNickMap.getOrDefault(refId, ""));
+            }
             // S7 回归：团队页展示下级是否为分销商及其下级人数（模板 item.agent?.level_info）
             Distributor childDist = distributionService.findByMemberId(m.getId());
             if (childDist != null) {

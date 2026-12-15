@@ -395,7 +395,11 @@ public class DistributionService {
                 updateCommissionAmount(parent, amount);
             }
         }
-        // 二级佣金：一级上级的直接上级（parent.spread_uid）
+        // 二级佣金：仅当一级佣金已成立（一级上级正常且按 rate1 实际入佣）时才生成，
+        // 避免「一级不成立、二级单独入佣」的口径歧义。
+        if (firstLog == null) {
+            return null;
+        }
         createSecondLevelCommission(memberId, parentId, orderId, orderNo, base);
         return firstLog;
     }
