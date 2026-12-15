@@ -165,6 +165,8 @@ cp ruoyi-admin/src/main/resources/application-dev.yml.example \
 | `V17__admin_permission_gap.sql` | 补齐 39 个缺失权限码 + 超管授权 | 管理端权限对齐 |
 | `V18__create_cms_chat.sql` | 在线客服 4 表 + `mall.chat` 默认配置 | 会话/消息/外部平台/推送日志 |
 | `V19__cms_chat_menu.sql` | 「在线客服」菜单 + 12 权限码 + 超管授权 | 管理端动态菜单 |
+| `V20__create_cms_video_comment.sql` | 视频评论表 + `cms_video_case.comment_count` | 评论存储与计数 |
+| `V21__cms_video_comment_menu.sql` | 「视频评论」菜单 + 4 权限码 + 超管授权 | 管理端动态菜单 |
 
 ```bash
 # 2. 打包并启动（首次启动会自动执行全部迁移，约 1 分钟）
@@ -295,6 +297,7 @@ SHOPRO_APPID        = wx________________   # ⚠️ 需替换为威勒自己的�
 - **管理端权限补齐**：V17 迁移、后端 `@PreAuthorize` 与 `sys_menu` 权限码 0 缺口、管理端页面按钮 `v-hasPermi` 补齐（VR/分销/会员申请/预约/设置/订单等）
 - **视频会员下载**：`/h5/video/download/{id}` 签名地址（5 分钟有效）、`ums_member.level>0` 会员判定、企业/门店会员申请审核通过自动升级、管理端会员等级切换、小程序下载并保存相册
 - **在线客服 + 外部平台对接**：`/h5/chat/{poll,send,read}` REST 轮询、管理端会话管理与回复、外部平台配置（通用 Webhook / 企业微信机器人 / 飞书机器人）、消息异步推送与推送日志、`/no-auth/chat/platform/callback` 入站回推
+- **视频评论**：`/no-auth/video/comment/list/{videoId}`、`/h5/video/comment/{videoId}` 发表/回复/删除自己的评论、视频详情 `commentCount` 冗余计数、小程序视频详情页评论弹层、管理端「内容管理 → 视频评论」审核与删除
 
 未开始/待验收：
 - 七牛真实凭证未配（D14），视频上传/播放未真实联调

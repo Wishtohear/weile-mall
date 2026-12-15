@@ -15,7 +15,7 @@
 | ✅ 阻塞项修复（配置/分享/分销 url/响应形态） | ⛔ 小程序真机/开发者工具视觉验收 |
 | ✅ S1 存储抽象层 + 七牛对接 | ⛔ 管理端页面浏览器实操验收 |
 | ✅ 权限注解补齐 | |
-| ✅ **Flyway 自动迁移（V1–V19，幂等已验证）** | |
+| ✅ **Flyway 自动迁移（V1–V21，幂等已验证）** | |
 | ✅ **S2 后端全套（产品/视频/预约/会员/分销/首页聚合/VR）** | |
 | ✅ **S3 管理端全新页面（含 VR 场景/材质/户型/筛选 4 页）** | |
 | ✅ **S4 小程序换皮 + 5 tab** | |
@@ -26,6 +26,7 @@
 | ✅ **管理端权限补齐（V17、前端 `v-hasPermi`、`@PreAuthorize` 与 `sys_menu` 对齐：0 缺口）** | |
 | ✅ **视频会员下载 + 会员等级判定（`/h5/video/download/{id}`、`ums_member.level>0`、审核通过自动升级）** | |
 | ✅ **在线客服 + 外部平台对接（V18/V19、REST 轮询、Webhook 推送 `generic/wecom/feishu`、入站回推回调）** | |
+| ✅ **视频评论（V20/V21、`cms_video_comment` + `comment_count`、小程序评论弹层、管理端审核页）** | |
 
 **下一步**：假外部验收（七牛 D14 凭证 + 小程序真机/开发者工具视觉验收 + 管理端页面浏览器实操）。
 
@@ -266,6 +267,8 @@ jdbc:mysql://192.168.31.7:3306/weile-mall?useUnicode=true&characterEncoding=utf8
 | `V17__admin_permission_gap.sql` | 补齐管理端 Controller 引用、`sys_menu` 缺失的 39 个权限码（2630-2668）+ 超管授权 |
 | `V18__create_cms_chat.sql` | 在线客服 4 表（会话/消息/外部平台/推送日志）+ `mall.chat` 默认配置 |
 | `V19__cms_chat_menu.sql` | 「在线客服」菜单 + 2 子菜单 + 12 权限码（2700-2724） + 超管授权 |
+| `V20__create_cms_video_comment.sql` | 视频评论表 `cms_video_comment` + `cms_video_case.comment_count` 列 |
+| `V21__cms_video_comment_menu.sql` | 「视频评论」菜单 + 4 权限码（2730-2734） + 超管授权 |
 
 | `V12__feedback_remove_perm.sql` | 补 `ums:feedback:remove` 权限码（2531） |
 
@@ -351,10 +354,11 @@ spring:
 | V15 / V16 执行 | 4 张 VR 表 + 8 条筛选维度 + 25 条菜单/授权，耗时 0.227s |
 | V17 执行 | 39 条权限码 + 39 条超管授权，耗时 0.068s |
 | V18 / V19 执行 | 4 张客服表 + 1 条 `mall.chat` 配置 + 15 条菜单/权限，耗时 0.283s |
-| 迁移后表数 | 65（64 业务表 + `flyway_schema_history`） |
+| V20 / V21 执行 | 1 张评论表 + 1 个 `comment_count` 列 + 5 条菜单/权限，耗时 0.201s |
+| 迁移后表数 | 66（65 业务表 + `flyway_schema_history`） |
 | `address` 行数 | 56923 |
-| `sys_menu` 行数 | 298 |
-| `sys_role_menu` 行数 | 245 |
+| `sys_menu` 行数 | 303 |
+| `sys_role_menu` 行数 | 250 |
 | `sys_user` / `sys_role` / `sys_config` / `sys_dict_data` | 2 / 4 / 12 / 80 |
 | **幂等验证** | **第二次启动输出 `Schema is up to date. No migration necessary.`，所有行数完全不变** ✅ |
 | 启动验证 | `Started RuoYiApplication in 10.6~15.2 seconds`，`/captchaImage` 200 ✅ |
