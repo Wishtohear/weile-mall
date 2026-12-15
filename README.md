@@ -172,6 +172,7 @@ cp ruoyi-admin/src/main/resources/application-dev.yml.example \
 | `V24__video_comment_hardening.sql` | 评论回复目标两列 + `mall.comment` 评论配置 | 评论加固（嵌套回复/敏感词/频率） |
 | `V25__video_download_limit.sql` | 下载记录表 + `mall.videoDownload` 配置 + 下载记录菜单 | 视频下载频控与统计 |
 | `V26__member_wallet_balance.sql` | 会员钱包余额列 + 余额流水表 + 余额流水菜单 | 佣金转余额接入钱包 |
+| `V27__vr_tools_config.sql` | `sys_config.mall.vr` 默认配置 | VR 调色盘 + 背景音乐 |
 
 ```bash
 # 2. 打包并启动（首次启动会自动执行全部迁移，约 1 分钟）
@@ -291,7 +292,7 @@ SHOPRO_APPID        = wx________________   # ⚠️ 需替换为威勒自己的�
 - 文档基线（docs/00–13）与工程约定（AGENTS.md）
 - **阻塞项修复**：`application-dev.yml`、分享 spm 链路、分销 url 前缀、响应形态统一、权限注解补齐
 - **S1 存储抽象层**：`StorageService` + 阿里云/七牛双实现 + 视频上传接口（17 个单测通过）
-- **Flyway 自动迁移**：V1–V26，空库初始化与重复启动均实测幂等
+- **Flyway 自动迁移**：V1–V27，空库初始化与重复启动均实测幂等
 - **S2 后端**：产品介绍/商品参数/分类树、视频案例域、预约申请、会员点数/收藏/申请、分销域（申请/佣金/提现）、首页聚合接口、`sys_config` 默认值
 - **S3 管理端**：分销 4 页、会员申请、预约申请改造、视频案例/系列 2 页、商品参数内嵌、企业名片 + 首页配置
 - **S4 小程序换皮 + 5 tab**：`graphite` 石墨黑主题、5 tab 配置（第 3 项 VR 纯文字）、3 个新 tab 骨架页、卡片描边替代阴影、`wl-*` 换皮工具类
@@ -307,6 +308,7 @@ SHOPRO_APPID        = wx________________   # ⚠️ 需替换为威勒自己的�
 - **视频评论加固**：V24 支持回复某条回复（嵌套指向，展示按顶级评论聚合）；敏感词过滤、长度上限、每分钟/每天频率限制可配置（`sys_config.mall.comment`，管理端「内容配置 → 评论配置」）
 - **视频下载频控与统计**：V25 每次下载写入 `cms_video_download_log`，单会员每天下载上限可配置（`sys_config.mall.videoDownload.maxPerDay`，0 不限制），管理端「内容管理 → 下载记录」可查询
 - **佣金转余额接入钱包**：V26 新增 `ums_member_account.money_balance` 与 `ums_member_balance_log`，转余额真实入账并写流水；小程序钱包页/佣金页转余额、管理端「余额流水」页与会员列表余额/佣金真实展示
+- **VR 演示厅体验优化**：V27 新增 `sys_config.mall.vr`，小程序 VR 页右下角调色盘（色板叠加色调）与背景音乐开关，管理端「内容配置 → VR演示厅」维护
 
 未开始/待验收：
 - 七牛真实凭证未配（D14），视频上传/播放未真实联调
