@@ -167,6 +167,7 @@ cp ruoyi-admin/src/main/resources/application-dev.yml.example \
 | `V19__cms_chat_menu.sql` | 「在线客服」菜单 + 12 权限码 + 超管授权 | 管理端动态菜单 |
 | `V20__create_cms_video_comment.sql` | 视频评论表 + `cms_video_case.comment_count` | 评论存储与计数 |
 | `V21__cms_video_comment_menu.sql` | 「视频评论」菜单 + 4 权限码 + 超管授权 | 管理端动态菜单 |
+| `V22__cms_video_comment_audit_default.sql` | `audit_status` 默认值改为 0 | 评论先审后发 |
 
 ```bash
 # 2. 打包并启动（首次启动会自动执行全部迁移，约 1 分钟）
