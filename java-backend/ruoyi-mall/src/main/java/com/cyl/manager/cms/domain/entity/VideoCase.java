@@ -85,6 +85,10 @@ public class VideoCase extends BaseAudit {
     @Excel(name = "收藏数")
     private Integer collectCount;
 
+    /** 评论数（已通过审核） */
+    @Excel(name = "评论数")
+    private Integer commentCount;
+
     /** 下载是否需会员权限：0否 1是 */
     @Excel(name = "下载需会员")
     private Integer needVip;

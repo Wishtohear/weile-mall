@@ -33,6 +33,8 @@ public class H5VideoController {
     private VideoCaseService videoCaseService;
     @Autowired
     private VideoCategoryService videoCategoryService;
+    @Autowired
+    private com.cyl.manager.cms.service.VideoCommentService videoCommentService;
 
     /**
      * 视频系列列表（免登录）。
@@ -108,6 +110,49 @@ public class H5VideoController {
     public AjaxResult download(@PathVariable Long id) {
         Member member = requiredMember();
         return AjaxResult.successData(videoCaseService.createDownloadInfo(id, member));
+    }
+
+    /**
+     * 视频评论列表（免登录；只返回已通过审核的评论）。
+     *
+     * <p>分页参数 {@code page}（0 基）+ {@code size}。
+     */
+    @GetMapping("/no-auth/video/comment/list/{videoId}")
+    public ResponseEntity<Map<String, Object>> commentList(@PathVariable Long videoId,
+                                                           @RequestParam(required = false) Integer page,
+                                                           @RequestParam(required = false) Integer size) {
+        return ResponseEntity.ok(videoCommentService.h5List(videoId,
+                page == null ? 0 : page, size == null ? 10 : size));
+    }
+
+    /**
+     * 发表评论 / 回复（需登录）。
+     *
+     * <p>请求体：{content, parentId?}。
+     */
+    @PostMapping("/h5/video/comment/{videoId}")
+    public AjaxResult addComment(@PathVariable Long videoId, @RequestBody Map<String, Object> body) {
+        Member member = requiredMember();
+        String content = body.get("content") == null ? null : String.valueOf(body.get("content"));
+        Long parentId = null;
+        if (body.get("parentId") != null && !"".equals(String.valueOf(body.get("parentId")))) {
+            try {
+                parentId = Long.valueOf(String.valueOf(body.get("parentId")));
+            } catch (NumberFormatException e) {
+                return AjaxResult.error("parentId 格式不正确");
+            }
+        }
+        return AjaxResult.successData(videoCommentService.h5Add(videoId, parentId, content, member));
+    }
+
+    /**
+     * 删除自己的评论（需登录）。
+     */
+    @DeleteMapping("/h5/video/comment/{commentId}")
+    public AjaxResult deleteComment(@PathVariable Long commentId) {
+        Member member = requiredMember();
+        int n = videoCommentService.h5Delete(commentId, member);
+        return AjaxResult.successData(n);
     }
 
     private Member requiredMember() {

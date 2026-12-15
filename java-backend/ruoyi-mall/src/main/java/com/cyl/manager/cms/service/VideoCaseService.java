@@ -55,6 +55,8 @@ public class VideoCaseService {
     @Autowired
     private VideoInteractionMapper videoInteractionMapper;
     @Autowired
+    private com.cyl.manager.cms.mapper.VideoCommentMapper videoCommentMapper;
+    @Autowired
     private VideoCaseConvert convert;
     @Autowired
     private StorageRouter storageRouter;
@@ -99,13 +101,16 @@ public class VideoCaseService {
     }
 
     /**
-     * 删除视频案例，同时清掉该视频的互动记录，避免残留脏数据。
+     * 删除视频案例，同时清掉该视频的互动记录与评论，避免残留脏数据。
      */
     @Transactional(rollbackFor = Exception.class)
     public int deleteById(Long id) {
         LambdaQueryWrapper<VideoInteraction> qw = new LambdaQueryWrapper<>();
         qw.eq(VideoInteraction::getVideoId, id);
         videoInteractionMapper.delete(qw);
+        LambdaQueryWrapper<com.cyl.manager.cms.domain.entity.VideoComment> cw = new LambdaQueryWrapper<>();
+        cw.eq(com.cyl.manager.cms.domain.entity.VideoComment::getVideoId, id);
+        videoCommentMapper.delete(cw);
         return videoCaseMapper.deleteById(id);
     }
 
