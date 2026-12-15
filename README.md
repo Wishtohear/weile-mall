@@ -174,6 +174,7 @@ cp ruoyi-admin/src/main/resources/application-dev.yml.example \
 | `V26__member_wallet_balance.sql` | 会员钱包余额列 + 余额流水表 + 余额流水菜单 | 佣金转余额接入钱包 |
 | `V27__vr_tools_config.sql` | `sys_config.mall.vr` 默认配置 | VR 调色盘 + 背景音乐 |
 | `V28__vr_kujiale_link.sql` | `cms_vr_scene.kujiale_url` 列 | VR 演示厅兼容酷家乐 3D 链接 |
+| `V29__product_service_config.sql` | `sys_config.mall.productService` 默认配置 | 产品详情服务保障 |
 
 ```bash
 # 2. 打包并启动（首次启动会自动执行全部迁移，约 1 分钟）
@@ -293,7 +294,7 @@ SHOPRO_APPID        = wx________________   # ⚠️ 需替换为威勒自己的�
 - 文档基线（docs/00–13）与工程约定（AGENTS.md）
 - **阻塞项修复**：`application-dev.yml`、分享 spm 链路、分销 url 前缀、响应形态统一、权限注解补齐
 - **S1 存储抽象层**：`StorageService` + 阿里云/七牛双实现 + 视频上传接口（17 个单测通过）
-- **Flyway 自动迁移**：V1–V28，空库初始化与重复启动均实测幂等
+- **Flyway 自动迁移**：V1–V29，空库初始化与重复启动均实测幂等
 - **S2 后端**：产品介绍/商品参数/分类树、视频案例域、预约申请、会员点数/收藏/申请、分销域（申请/佣金/提现）、首页聚合接口、`sys_config` 默认值
 - **S3 管理端**：分销 4 页、会员申请、预约申请改造、视频案例/系列 2 页、商品参数内嵌、企业名片 + 首页配置
 - **S4 小程序换皮 + 5 tab**：`graphite` 石墨黑主题、5 tab 配置（第 3 项 VR 纯文字）、3 个新 tab 骨架页、卡片描边替代阴影、`wl-*` 换皮工具类
@@ -312,6 +313,7 @@ SHOPRO_APPID        = wx________________   # ⚠️ 需替换为威勒自己的�
 - **VR 演示厅体验优化**：V27 新增 `sys_config.mall.vr`，小程序 VR 页右下角调色盘（色板叠加色调）与背景音乐开关，管理端「内容配置 → VR演示厅」维护
 - **分享海报恢复可用**：`platform.share.methods` 恢复 `poster`，内置邀请海报模板（纯色背景 + 头像昵称 + 带 `spm` 邀请二维码），不依赖缺失静态背景图
 - **VR 演示厅兼容酷家乐**：V28 新增 `cms_vr_scene.kujiale_url`，管理端 VR 场景可填写酷家乐分享链接（仅 `kujiale.com` 域名校验），小程序 VR 页「酷家乐」按钮/空态入口走 web-view（H5 直接跳转）打开 3D 全景
+- **产品详情服务保障（D21）**：V29 新增 `sys_config.mall.productService`，商品详情接口返回 `service` 数组，管理端「内容配置 → 服务保障」维护保障项，小程序详情页「保障」区块展示
 
 未开始/待验收：
 - 七牛真实凭证未配（D14），视频上传/播放未真实联调
