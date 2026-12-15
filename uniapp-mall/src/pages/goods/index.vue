@@ -68,6 +68,11 @@
           </view>
         </view>
 
+        <!-- 3.1 服务保障（来自 sys_config.mall.productService，点击查看明细） -->
+        <view class="detail-card service-card" v-if="serviceList.length">
+          <detail-cell-service v-model="serviceList" />
+        </view>
+
         <!-- 4. 规格选择（S7：下单入口已隐藏，原商城商品 SKU 链路保留代码但不再展示） -->
         <view
           v-if="SHOW_MALL_ORDER_ENTRY && isMallProduct && state.goodsInfo.skus && state.goodsInfo.skus.length"
@@ -159,6 +164,7 @@
   import { formatGoodsSwiper } from '@/sheep/hooks/useGoods';
   import $share from '@/sheep/platform/share';
   import detailCellSku from './components/detail/detail-cell-sku.vue';
+  import detailCellService from './components/detail/detail-cell-service.vue';
   import { showShareModal } from '@/sheep/hooks/useModal';
   import { isEmpty } from 'lodash';
 
@@ -196,6 +202,12 @@
       .filter((it) => it && (it.paramName || it.title))
       .slice(0, 3)
       .map((it) => ({ name: it.paramName || it.title, value: it.paramValue || it.content || '' }));
+  });
+  const serviceList = computed(() => {
+    const list = state.goodsInfo?.service || [];
+    return Array.isArray(list)
+      ? list.filter((it) => it && (it.name || it.description))
+      : [];
   });
 
   function formatAmount(v) {
@@ -477,6 +489,11 @@
 
   .attr-value {
     color: var(--ui-TC);
+  }
+
+  /* 服务保障 */
+  .service-card {
+    padding: 12rpx 4rpx;
   }
 
   /* 产品介绍 */

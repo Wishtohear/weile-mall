@@ -1,7 +1,7 @@
 <template>
   <view>
     <detail-cell
-      v-if="modelValue.length > 0"
+      v-if="modelValue && modelValue.length > 0"
       label="保障"
       :value="state.paramsTitle"
       @click="state.show = true"
@@ -19,8 +19,9 @@
         >
           <view class="sale-item ss-flex ss-col-top" v-for="item in modelValue" :key="item.id">
             <image
+              v-if="item.imageFull || item.image"
               class="title-icon ss-m-r-14"
-              :src="sheep.$url.cdn(item.image)"
+              :src="sheep.$url.cdn(item.imageFull || item.image)"
               mode="aspectFill"
             ></image>
             <view class="title-box">
@@ -45,8 +46,10 @@
   import detailCell from './detail-cell.vue';
   const props = defineProps({
     modelValue: {
-      type: Object,
-      default() {},
+      type: Array,
+      default() {
+        return [];
+      },
     },
   });
 
@@ -54,8 +57,8 @@
     show: false,
     paramsTitle: computed(() => {
       let nameArray = [];
-      props.modelValue.map((item) => {
-        nameArray.push(item.name);
+      (props.modelValue || []).map((item) => {
+        if (item && item.name) nameArray.push(item.name);
       });
       return nameArray.join(' · ');
     }),
