@@ -98,6 +98,7 @@ const app = defineStore({
             "share": {
                 "methods": [
                     "forward",
+                    "poster",
                     "link"
                 ],
                 "forwardInfo": {

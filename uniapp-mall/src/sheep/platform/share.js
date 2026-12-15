@@ -21,8 +21,8 @@ const getShareInfo = (
     params: {}, // 自定义分享参数
   },
   poster = {
-    // 自定义海报数据
-    type: 'user',
+    // 自定义海报数据（默认邀请海报：不依赖缺失的静态背景图）
+    type: 'invite',
   },
 ) => {
   let shareInfo = {

@@ -1,6 +1,7 @@
 import user from './user';
 import goods from './goods';
 import groupon from './groupon';
+import invite from './invite';
 
 export function getPosterData(options) {
   switch (options.shareInfo.poster.type) {
@@ -10,5 +11,8 @@ export function getPosterData(options) {
       return goods(options);
     case 'groupon':
       return groupon(options);
+    case 'invite':
+    default:
+      return invite(options);
   }
 }

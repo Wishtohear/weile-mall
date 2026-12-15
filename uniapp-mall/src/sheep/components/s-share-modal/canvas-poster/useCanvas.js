@@ -26,20 +26,38 @@ export default async function useCanvas(options, vm) {
 
   let drawer = getPosterData(options);
 
-  // 绘制背景图
-  const background = await qsc.drawImg({
-    type: 'image',
-    val: drawer.background,
-    x: 0,
-    y: 0,
-    width,
-    mode: 'widthFix',
-    zIndex: 0,
-  });
-  await qsc.updateCanvasWH({
-    width: background.width,
-    height: background.bottom,
-  });
+  // 绘制背景图；无背景图/加载失败时降级为纯色背景，保证海报可用
+  let bgOk = false;
+  if (drawer.background) {
+    try {
+      const background = await qsc.drawImg({
+        type: 'image',
+        val: drawer.background,
+        x: 0,
+        y: 0,
+        width,
+        mode: 'widthFix',
+        zIndex: 0,
+      });
+      if (background && background.width) {
+        await qsc.updateCanvasWH({
+          width: background.width,
+          height: background.bottom,
+        });
+        bgOk = true;
+      }
+    } catch (e) {
+      bgOk = false;
+    }
+  }
+  if (!bgOk) {
+    const w = drawer.width || width;
+    const h = drawer.height || Math.round(width * 1.5);
+    await qsc.updateCanvasWH({ width: w, height: h, delay: 50 });
+    options.height = h;
+    qsc.setPaintbrush({ fillStyle: drawer.backgroundColor || '#ffffff' });
+    qsc.fillRect(0, 0, w, h);
+  }
 
   let list = drawer.list;
 
