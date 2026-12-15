@@ -58,17 +58,17 @@
         <el-table-column label="手机号码" prop="phoneHidden" width="150"/>
         <el-table-column label="佣金" width="120">
           <template v-slot="scope">
-            <div>0.00</div>
+            <div>{{ toMoney(scope.row.totalCommission) }}</div>
           </template>
         </el-table-column>
         <el-table-column label="积分" width="120">
           <template v-slot="scope">
-            <div>0.00</div>
+            <div>{{ toMoney(scope.row.integral) }}</div>
           </template>
         </el-table-column>
         <el-table-column label="余额" width="120">
           <template v-slot="scope">
-            <div>0.00</div>
+            <div>{{ toMoney(scope.row.moneyBalance) }}</div>
           </template>
         </el-table-column>
         <el-table-column label="注册时间" prop="createTime" width="180">
@@ -331,6 +331,12 @@ export default {
     handleQuery() {
       this.queryParams.pageNum = 1;
       this.getList();
+    },
+    toMoney(v) {
+      if (v === null || v === undefined) {
+        return '0.00';
+      }
+      return Number(v).toFixed(2);
     },
     /** 重置按钮操作 */
     resetQuery() {
