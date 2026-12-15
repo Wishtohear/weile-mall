@@ -40,7 +40,10 @@
       <el-table-column label="评论内容" min-width="240">
         <template slot-scope="{ row }">
           <div class="comment-text">{{ row.content }}</div>
-          <div v-if="row.parentId && row.parentId > 0" class="text-gray">
+          <div v-if="row.replyToMemberId" class="text-gray">
+            回复 @{{ row.parentMemberNickname || ('会员#' + row.replyToMemberId) }}
+          </div>
+          <div v-else-if="row.parentId && row.parentId > 0" class="text-gray">
             回复 @{{ row.parentMemberNickname || ('会员#' + row.parentId) }}
           </div>
         </template>

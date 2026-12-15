@@ -150,6 +150,36 @@
       </el-form>
     </div>
 
+    <!-- 评论配置：敏感词 + 长度/频率限制（sys_config.mall.comment，V24） -->
+    <el-form v-else-if="activeKey === CFG_COMMENT" label-width="140px" class="mt20">
+      <el-alert
+        type="info"
+        :closable="false"
+        title="评论配置"
+        description="敏感词每行一个，命中则拒绝提交；长度上限 1–1000；频率限制填 0 表示不限制。"
+        class="mb20"
+      />
+      <el-form-item label="敏感词">
+        <el-input
+          v-model="commentCfg.sensitiveWordsText"
+          type="textarea"
+          :rows="6"
+          placeholder="每行一个敏感词，如：&#10;违禁词A&#10;违禁词B"
+        />
+      </el-form-item>
+      <el-form-item label="评论长度上限">
+        <el-input-number v-model="commentCfg.maxContentLength" :min="1" :max="1000" controls-position="right"/>
+      </el-form-item>
+      <el-form-item label="每分钟最多条数">
+        <el-input-number v-model="commentCfg.maxPerMinute" :min="0" :max="999" controls-position="right"/>
+        <span class="ml10 text-gray">0 表示不限制</span>
+      </el-form-item>
+      <el-form-item label="每天最多条数">
+        <el-input-number v-model="commentCfg.maxPerDay" :min="0" :max="9999" controls-position="right"/>
+        <span class="ml10 text-gray">0 表示不限制</span>
+      </el-form-item>
+    </el-form>
+
     <!-- 原有富文本配置（客服/隐私/常见问题/关于我们）保持不变 -->
     <template v-else>
       <Editor v-model="currentConfig.configValue" placeholder="请输入内容" type="url"></Editor>
@@ -171,6 +201,11 @@ const CFG_HOME_MENUS = 'mall.homeMenus'
 const CFG_HOME_SLOGAN = 'mall.homeSlogan'
 const CFG_HOME_VIDEO_PROMO = 'mall.homeVideoPromo'
 const CFG_HOME_INTRO_VIDEO = 'mall.homeIntroVideo'
+const CFG_COMMENT = 'mall.comment'
+
+function emptyCommentCfg() {
+  return {sensitiveWordsText: '', maxContentLength: 1000, maxPerMinute: 5, maxPerDay: 50}
+}
 
 function emptyCompanyCard() {
   return {
@@ -209,6 +244,7 @@ export default {
       CFG_HOME_SLOGAN,
       CFG_HOME_VIDEO_PROMO,
       CFG_HOME_INTRO_VIDEO,
+      CFG_COMMENT,
       activeKey: 'mall.contact',
       tabList: [
         {label: '客服配置', value: 'mall.contact'},
@@ -221,6 +257,7 @@ export default {
         {label: '品牌主张', value: CFG_HOME_SLOGAN},
         {label: '首页视频位', value: CFG_HOME_VIDEO_PROMO},
         {label: '介绍横卡', value: CFG_HOME_INTRO_VIDEO},
+        {label: '评论配置', value: CFG_COMMENT},
       ],
       configList: [],
       currentConfig: {
@@ -233,6 +270,7 @@ export default {
       homeSlogan: '',
       videoPromo: emptyVideoPromo(),
       introVideo: emptyIntroVideo(),
+      commentCfg: emptyCommentCfg(),
       saving: false,
     }
   },
@@ -259,6 +297,15 @@ export default {
         this.videoPromo = Object.assign(emptyVideoPromo(), safeParse(value, {}))
       } else if (this.activeKey === CFG_HOME_INTRO_VIDEO) {
         this.introVideo = Object.assign(emptyIntroVideo(), safeParse(value, {}))
+      } else if (this.activeKey === CFG_COMMENT) {
+        const parsed = safeParse(value, {})
+        const words = Array.isArray(parsed.sensitiveWords) ? parsed.sensitiveWords : []
+        this.commentCfg = {
+          sensitiveWordsText: words.join('\n'),
+          maxContentLength: parsed.maxContentLength || 1000,
+          maxPerMinute: parsed.maxPerMinute != null ? parsed.maxPerMinute : 5,
+          maxPerDay: parsed.maxPerDay != null ? parsed.maxPerDay : 50,
+        }
       }
     },
     getData() {
@@ -299,6 +346,18 @@ export default {
       }
       if (this.activeKey === CFG_HOME_INTRO_VIDEO) {
         return JSON.stringify(this.introVideo)
+      }
+      if (this.activeKey === CFG_COMMENT) {
+        const words = (this.commentCfg.sensitiveWordsText || '')
+          .split(/[\n,，]/)
+          .map(it => it.trim())
+          .filter(it => it)
+        return JSON.stringify({
+          sensitiveWords: words,
+          maxContentLength: this.commentCfg.maxContentLength,
+          maxPerMinute: this.commentCfg.maxPerMinute,
+          maxPerDay: this.commentCfg.maxPerDay,
+        })
       }
       return this.currentConfig.configValue
     },
