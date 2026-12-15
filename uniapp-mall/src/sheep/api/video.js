@@ -61,4 +61,27 @@ export default {
       method: 'GET',
       custom: { auth: true, showLoading: false },
     }),
+  // 视频评论列表（免登录，仅已通过审核的评论）
+  commentList: (videoId, params) =>
+    request({
+      url: '/no-auth/video/comment/list/' + videoId,
+      method: 'GET',
+      params: params || {},
+      custom: { showLoading: false, showError: false },
+    }),
+  // 发表评论 / 回复（需登录）
+  commentAdd: (videoId, data) =>
+    request({
+      url: '/h5/video/comment/' + videoId,
+      method: 'POST',
+      data: data || {},
+      custom: { auth: true, showLoading: false },
+    }),
+  // 删除自己的评论（需登录）
+  commentDelete: (commentId) =>
+    request({
+      url: '/h5/video/comment/' + commentId,
+      method: 'DELETE',
+      custom: { auth: true, showLoading: false },
+    }),
 };

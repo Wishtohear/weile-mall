@@ -64,7 +64,7 @@
         </view>
         <view class="tool-item wl-tap" @tap="onComment">
           <text class="cicon-comment"></text>
-          <text class="tool-text">评论</text>
+          <text class="tool-text">{{ state.video.commentCount > 0 ? state.video.commentCount : '评论' }}</text>
         </view>
         <view class="tool-item wl-tap" @tap="onWechat">
           <text class="cicon-chat-bubble"></text>
@@ -101,6 +101,93 @@
         <button class="ss-reset-button vip-pop-btn ui-BG-Main" @tap="state.showVipTip = false">
           确定
         </button>
+      </view>
+    </su-popup>
+
+    <!-- 评论弹层 -->
+    <su-popup :show="comment.open" type="bottom" round="20" @close="closeComments">
+      <view class="comment-panel">
+        <view class="comment-head">
+          <text class="comment-head-title">评论 {{ state.video ? (state.video.commentCount || 0) : 0 }}</text>
+          <text class="comment-head-close" @tap="closeComments">关闭</text>
+        </view>
+
+        <scroll-view scroll-y class="comment-scroll" @scrolltolower="loadMoreComments">
+          <view v-if="comment.loading && comment.list.length === 0" class="comment-tip">加载中…</view>
+          <view v-else-if="comment.error && comment.list.length === 0" class="comment-tip">
+            {{ comment.error }}
+            <text class="comment-retry" @tap="reloadComments">重试</text>
+          </view>
+          <view v-else-if="comment.list.length === 0" class="comment-tip">暂无评论，来抢沙发吧</view>
+
+          <view v-for="item in comment.list" :key="item.id" class="comment-item">
+            <view class="comment-avatar">
+              <image v-if="item.memberAvatar" :src="item.memberAvatar" mode="aspectFill" class="comment-avatar-img"/>
+              <text v-else class="cicon-my-o"></text>
+            </view>
+            <view class="comment-body">
+              <view class="comment-name">{{ item.memberNickname || ('会员#' + item.memberId) }}</view>
+              <view class="comment-content">{{ item.content }}</view>
+              <view class="comment-meta">
+                <text class="comment-time">{{ item.createTime }}</text>
+                <text class="comment-action" @tap="onReply(item)">回复</text>
+                <text
+                  v-if="isMine(item)"
+                  class="comment-action comment-del"
+                  @tap="onDeleteComment(item)"
+                >删除</text>
+              </view>
+
+              <!-- 回复列表 -->
+              <view v-if="item.children && item.children.length" class="comment-children">
+                <view v-for="child in item.children" :key="child.id" class="comment-child">
+                  <view class="comment-child-head">
+                    <text class="comment-name">{{ child.memberNickname || ('会员#' + child.memberId) }}</text>
+                    <text class="comment-child-reply">回复</text>
+                    <text class="comment-name">{{ child.parentMemberNickname || item.memberNickname || '会员' }}</text>
+                  </view>
+                  <view class="comment-content">{{ child.content }}</view>
+                  <view class="comment-meta">
+                    <text class="comment-time">{{ child.createTime }}</text>
+                    <text class="comment-action" @tap="onReply(item, child)">回复</text>
+                    <text
+                      v-if="isMine(child)"
+                      class="comment-action comment-del"
+                      @tap="onDeleteComment(child)"
+                    >删除</text>
+                  </view>
+                </view>
+              </view>
+            </view>
+          </view>
+
+          <view v-if="comment.list.length > 0" class="comment-more">
+            {{ comment.hasMore ? '上拉加载更多' : '没有更多了' }}
+          </view>
+        </scroll-view>
+
+        <!-- 输入区 -->
+        <view class="comment-input-wrap">
+          <view v-if="comment.replyTo" class="comment-reply-tip">
+            回复 {{ comment.replyToName }}
+            <text class="comment-reply-cancel" @tap="cancelReply">取消</text>
+          </view>
+          <view class="comment-input-row">
+            <input
+              v-model="comment.input"
+              class="comment-input"
+              :placeholder="comment.replyTo ? ('回复 ' + comment.replyToName) : '说点什么…'"
+              maxlength="500"
+              confirm-type="send"
+              @confirm="submitComment"
+            />
+            <button
+              class="ss-reset-button comment-send-btn ui-BG-Main"
+              :disabled="comment.sending"
+              @tap="submitComment"
+            >{{ comment.sending ? '发送中' : '发送' }}</button>
+          </view>
+        </view>
       </view>
     </su-popup>
   </view>
@@ -140,6 +227,38 @@
     contactValue: '',
     showVipTip: false,
   });
+
+  /**
+   * 评论弹层状态
+   * 接口：
+   *   - GET  /no-auth/video/comment/list/{videoId}?page=&size=  评论列表（仅已通过审核）
+   *   - POST /h5/video/comment/{videoId} {content, parentId?}   发表评论/回复（需登录）
+   *   - DELETE /h5/video/comment/{commentId}                     删除自己的评论（需登录）
+   */
+  const comment = reactive({
+    open: false,
+    loading: false,
+    error: '',
+    list: [],
+    page: 0,
+    size: 10,
+    totalPages: 1,
+    hasMore: false,
+    input: '',
+    sending: false,
+    replyTo: null,
+    replyToName: '',
+  });
+
+  function currentMemberId() {
+    const info = sheep.$store('user').userInfo || {};
+    return info.id || info.memberId || null;
+  }
+
+  function isMine(item) {
+    const uid = currentMemberId();
+    return uid != null && String(uid) === String(item.memberId);
+  }
 
   function toast(msg) {
     sheep.$helper.toast(msg);
@@ -333,8 +452,131 @@
   }
 
   function onComment() {
-    // 评论功能首期不做（D8 决策：只做图标+计数）
-    toast('评论功能即将上线');
+    if (!state.video) return;
+    comment.open = true;
+    reloadComments();
+  }
+
+  function closeComments() {
+    comment.open = false;
+    cancelReply();
+  }
+
+  function reloadComments() {
+    comment.page = 0;
+    comment.list = [];
+    comment.error = '';
+    loadComments(false);
+  }
+
+  async function loadComments(append) {
+    if (!state.id || comment.loading) return;
+    const nextPage = append ? comment.page + 1 : 0;
+    comment.loading = true;
+    try {
+      const res = await sheep.$api.video.commentList(state.id, {
+        page: nextPage,
+        size: comment.size,
+      });
+      const { content, totalPages } = res || {};
+      const rows = Array.isArray(content) ? content : [];
+      if (append) {
+        comment.list = comment.list.concat(rows);
+      } else {
+        comment.list = rows;
+      }
+      comment.page = nextPage;
+      comment.totalPages = totalPages || 1;
+      comment.hasMore = nextPage + 1 < comment.totalPages;
+      comment.error = '';
+    } catch (e) {
+      if (!append) {
+        comment.error = '评论加载失败，请稍后重试';
+      } else {
+        toast('加载更多失败，请稍后重试');
+      }
+    } finally {
+      comment.loading = false;
+    }
+  }
+
+  function loadMoreComments() {
+    if (!comment.hasMore || comment.loading) return;
+    loadComments(true);
+  }
+
+  function onReply(parent, child) {
+    const target = child || parent;
+    comment.replyTo = parent.id;
+    comment.replyToName = target.memberNickname || ('会员#' + target.memberId);
+  }
+
+  function cancelReply() {
+    comment.replyTo = null;
+    comment.replyToName = '';
+  }
+
+  async function submitComment() {
+    const content = (comment.input || '').trim();
+    if (!content) {
+      toast('请输入评论内容');
+      return;
+    }
+    if (comment.sending) return;
+    const userStore = sheep.$store('user');
+    if (!userStore.isLogin) {
+      showAuthModal('wechatMiniLogin');
+      return;
+    }
+    comment.sending = true;
+    try {
+      const res = await sheep.$api.video.commentAdd(state.id, {
+        content,
+        parentId: comment.replyTo || 0,
+      });
+      const { ok, data, msg } = sheep.$helper.unwrap(res);
+      if (!ok) {
+        toast(msg || '评论失败，请重试');
+        return;
+      }
+      comment.input = '';
+      cancelReply();
+      if (state.video) {
+        state.video.commentCount = (Number(state.video.commentCount || 0) + 1);
+      }
+      toast('评论成功');
+      reloadComments();
+    } catch (e) {
+      toast('评论失败，请检查网络后重试');
+    } finally {
+      comment.sending = false;
+    }
+  }
+
+  function onDeleteComment(item) {
+    uni.showModal({
+      title: '提示',
+      content: '确定删除这条评论吗？删除后不可恢复。',
+      success: async (res) => {
+        if (!res.confirm) return;
+        try {
+          const r = await sheep.$api.video.commentDelete(item.id);
+          const { ok, msg } = sheep.$helper.unwrap(r);
+          if (!ok) {
+            toast(msg || '删除失败，请重试');
+            return;
+          }
+          if (state.video) {
+            const removed = item.parentId && item.parentId > 0 ? 1 : 1 + (item.children ? item.children.length : 0);
+            state.video.commentCount = Math.max(0, Number(state.video.commentCount || 0) - removed);
+          }
+          toast('已删除');
+          reloadComments();
+        } catch (e) {
+          toast('删除失败，请稍后重试');
+        }
+      },
+    });
   }
 
   function onShare() {
@@ -540,5 +782,192 @@
     color: var(--ui-TC-2);
     line-height: 40rpx;
     text-align: left;
+  }
+
+  /* 评论弹层 */
+  .comment-panel {
+    display: flex;
+    flex-direction: column;
+    height: 72vh;
+    background: #ffffff;
+  }
+
+  .comment-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 28rpx 32rpx;
+    border-bottom: 1rpx solid #ededed;
+  }
+
+  .comment-head-title {
+    font-size: 30rpx;
+    font-weight: 600;
+    color: var(--ui-TC);
+  }
+
+  .comment-head-close {
+    font-size: 26rpx;
+    color: var(--ui-TC-3);
+  }
+
+  .comment-scroll {
+    flex: 1;
+    height: 0;
+    padding: 0 32rpx;
+    box-sizing: border-box;
+  }
+
+  .comment-tip {
+    padding: 80rpx 0;
+    text-align: center;
+    font-size: 26rpx;
+    color: var(--ui-TC-3);
+  }
+
+  .comment-retry {
+    margin-left: 12rpx;
+    color: var(--ui-BG-Main);
+  }
+
+  .comment-item {
+    display: flex;
+    padding: 24rpx 0;
+    border-bottom: 1rpx solid #f2f2f2;
+  }
+
+  .comment-avatar {
+    width: 64rpx;
+    height: 64rpx;
+    border-radius: 50%;
+    background: #f4f4f4;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    overflow: hidden;
+    margin-right: 20rpx;
+
+    > text {
+      font-size: 34rpx;
+      color: var(--ui-TC-3);
+    }
+  }
+
+  .comment-avatar-img {
+    width: 64rpx;
+    height: 64rpx;
+  }
+
+  .comment-body {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .comment-name {
+    font-size: 26rpx;
+    font-weight: 500;
+    color: var(--ui-TC-2);
+  }
+
+  .comment-content {
+    margin-top: 8rpx;
+    font-size: 28rpx;
+    color: var(--ui-TC);
+    line-height: 40rpx;
+    word-break: break-all;
+  }
+
+  .comment-meta {
+    margin-top: 10rpx;
+    display: flex;
+    align-items: center;
+  }
+
+  .comment-time {
+    font-size: 22rpx;
+    color: var(--ui-TC-3);
+    margin-right: 24rpx;
+  }
+
+  .comment-action {
+    font-size: 22rpx;
+    color: var(--ui-TC-2);
+    margin-right: 24rpx;
+  }
+
+  .comment-del {
+    color: $color-accent-tag;
+  }
+
+  .comment-children {
+    margin-top: 16rpx;
+    padding: 16rpx 20rpx;
+    background: #f8f8f8;
+    border-radius: 12rpx;
+  }
+
+  .comment-child {
+    padding: 10rpx 0;
+  }
+
+  .comment-child-head {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+
+  .comment-child-reply {
+    margin: 0 8rpx;
+    font-size: 22rpx;
+    color: var(--ui-TC-3);
+  }
+
+  .comment-more {
+    padding: 24rpx 0 40rpx;
+    text-align: center;
+    font-size: 22rpx;
+    color: var(--ui-TC-3);
+  }
+
+  .comment-input-wrap {
+    padding: 16rpx 32rpx 24rpx;
+    border-top: 1rpx solid #ededed;
+    background: #ffffff;
+  }
+
+  .comment-reply-tip {
+    font-size: 22rpx;
+    color: var(--ui-TC-3);
+    margin-bottom: 10rpx;
+  }
+
+  .comment-reply-cancel {
+    margin-left: 12rpx;
+    color: var(--ui-BG-Main);
+  }
+
+  .comment-input-row {
+    display: flex;
+    align-items: center;
+  }
+
+  .comment-input {
+    flex: 1;
+    height: 72rpx;
+    padding: 0 24rpx;
+    background: #f4f4f4;
+    border-radius: 36rpx;
+    font-size: 26rpx;
+  }
+
+  .comment-send-btn {
+    margin-left: 16rpx;
+    height: 72rpx;
+    line-height: 72rpx;
+    padding: 0 32rpx;
+    border-radius: 36rpx;
+    font-size: 26rpx;
+    color: #ffffff;
   }
 </style>
