@@ -507,7 +507,8 @@
 
   function onReply(parent, child) {
     const target = child || parent;
-    comment.replyTo = parent.id;
+    // 回复某条回复时传该回复的 id，后端会归到顶级评论下并记录被回复目标
+    comment.replyTo = target.id;
     comment.replyToName = target.memberNickname || ('会员#' + target.memberId);
   }
 
