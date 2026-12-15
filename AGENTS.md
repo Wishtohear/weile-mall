@@ -15,7 +15,7 @@
 | ✅ 阻塞项修复（配置/分享/分销 url/响应形态） | ⛔ 小程序真机/开发者工具视觉验收 |
 | ✅ S1 存储抽象层 + 七牛对接 | ⛔ 管理端页面浏览器实操验收 |
 | ✅ 权限注解补齐 | |
-| ✅ **Flyway 自动迁移（V1–V29，幂等已验证）** | |
+| ✅ **Flyway 自动迁移（V1–V30，幂等已验证）** | |
 | ✅ **S2 后端全套（产品/视频/预约/会员/分销/首页聚合/VR）** | |
 | ✅ **S3 管理端全新页面（含 VR 场景/材质/户型/筛选 4 页）** | |
 | ✅ **S4 小程序换皮 + 5 tab** | |
@@ -37,6 +37,7 @@
 | ✅ **分享海报恢复可用（邀请海报模板：纯色背景 + 头像昵称 + 带 spm 邀请二维码）** | |
 | ✅ **VR 演示厅兼容酷家乐（V28、`cms_vr_scene.kujiale_url`、`kujiale.com` 域名校验、管理端链接输入 + 小程序「酷家乐」入口 web-view/H5 跳转）** | |
 | ✅ **产品详情服务保障（V29、`sys_config.mall.productService`、详情接口 `service` 数组、管理端内容配置「服务保障」Tab）** | |
+| ✅ **分享海报背景图可配置（V30、`sys_config.mall.poster.bg`、管理端内容配置「分享海报」Tab、未配置/加载失败降级纯色）** | |
 
 **下一步**：假外部验收（七牛 D14 凭证 + 小程序真机/开发者工具视觉验收 + 管理端页面浏览器实操）。
 
@@ -287,6 +288,7 @@ jdbc:mysql://192.168.31.7:3306/weile-mall?useUnicode=true&characterEncoding=utf8
 | `V27__vr_tools_config.sql` | `sys_config.mall.vr`（VR 背景音乐 + 调色盘色板默认配置） |
 | `V28__vr_kujiale_link.sql` | `cms_vr_scene.kujiale_url`（VR 场景兼容酷家乐 3D/全景链接，varchar(1000)） |
 | `V29__product_service_config.sql` | `sys_config.mall.productService`（产品详情服务保障默认配置，3 项） |
+| `V30__poster_config.sql` | `sys_config.mall.poster`（分享海报背景图默认配置 `{"bg":""}`） |
 
 | `V12__feedback_remove_perm.sql` | 补 `ums:feedback:remove` 权限码（2531） |
 
@@ -381,6 +383,7 @@ spring:
 | V27 执行 | `sys_config` 插入 `mall.vr` 默认配置（6 个色板），耗时 0.040s |
 | V28 执行 | `cms_vr_scene` 加 `kujiale_url varchar(1000)` 列，耗时 0.117s |
 | V29 执行 | `sys_config` 插入 `mall.productService` 默认配置（3 项），耗时 0.047s |
+| V30 执行 | `sys_config` 插入 `mall.poster` 默认配置，耗时 0.034s |
 | 迁移后表数 | 66（65 业务表 + `flyway_schema_history`） |
 | `address` 行数 | 56923 |
 | `sys_menu` 行数 | 303 |
