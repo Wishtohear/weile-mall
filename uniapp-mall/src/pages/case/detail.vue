@@ -541,10 +541,8 @@
       }
       comment.input = '';
       cancelReply();
-      if (state.video) {
-        state.video.commentCount = (Number(state.video.commentCount || 0) + 1);
-      }
-      toast('评论成功');
+      // 先审后发：待审核评论不计入评论数，审核通过后由服务端累加
+      toast(data && data.auditStatus === 0 ? '评论已提交，审核通过后展示' : '评论成功');
       reloadComments();
     } catch (e) {
       toast('评论失败，请检查网络后重试');
