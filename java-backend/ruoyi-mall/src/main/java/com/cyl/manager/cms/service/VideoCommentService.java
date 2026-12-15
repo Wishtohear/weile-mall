@@ -1,5 +1,8 @@
 package com.cyl.manager.cms.service;
 
+import com.alibaba.fastjson.JSON;
+import com.alibaba.fastjson.JSONArray;
+import com.alibaba.fastjson.JSONObject;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.cyl.manager.cms.domain.entity.VideoCase;
@@ -14,6 +17,7 @@ import com.github.pagehelper.Page;
 import com.github.pagehelper.PageHelper;
 import com.ruoyi.common.exception.base.BaseException;
 import com.ruoyi.common.utils.SecurityUtils;
+import com.ruoyi.system.service.ISysConfigService;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -40,6 +44,8 @@ import java.util.stream.Collectors;
 public class VideoCommentService {
 
     private static final int MAX_CONTENT_LENGTH = 1000;
+    /** 评论配置 sys_config 键（V24） */
+    private static final String CFG_COMMENT = "mall.comment";
 
     @Autowired
     private VideoCommentMapper videoCommentMapper;
@@ -47,6 +53,8 @@ public class VideoCommentService {
     private VideoCaseMapper videoCaseMapper;
     @Autowired
     private MemberMapper memberMapper;
+    @Autowired
+    private ISysConfigService sysConfigService;
 
     // ==================================================================
     // 小程序端
@@ -87,11 +95,20 @@ public class VideoCommentService {
             List<VideoCommentVO> childVos = toVos(videoCommentMapper.selectList(childW));
             Map<Long, List<VideoCommentVO>> grouped = childVos.stream()
                     .collect(Collectors.groupingBy(VideoCommentVO::getParentId, LinkedHashMap::new, Collectors.toList()));
+            // 嵌套回复：子回复的 parentMemberNickname 优先取被回复者（replyToMemberId），否则为顶级评论作者
+            List<Long> replyTargetIds = childVos.stream().map(VideoCommentVO::getReplyToMemberId)
+                    .filter(it -> it != null && it > 0).distinct().collect(Collectors.toList());
+            Map<Long, String> replyNickMap = loadNicknameMap(replyTargetIds);
             for (VideoCommentVO vo : topVos) {
                 List<VideoCommentVO> children = grouped.getOrDefault(vo.getId(), Collections.emptyList());
                 String topName = StringUtils.defaultIfBlank(vo.getMemberNickname(), "会员#" + vo.getMemberId());
                 for (VideoCommentVO c : children) {
-                    c.setParentMemberNickname(topName);
+                    Long targetId = c.getReplyToMemberId();
+                    if (targetId != null && targetId > 0) {
+                        c.setParentMemberNickname(replyNickMap.getOrDefault(targetId, "会员#" + targetId));
+                    } else {
+                        c.setParentMemberNickname(topName);
+                    }
                 }
                 vo.setChildren(children);
             }
@@ -136,10 +153,21 @@ public class VideoCommentService {
         if (StringUtils.isBlank(text)) {
             throw new BaseException("评论内容不能为空");
         }
-        if (text.length() > MAX_CONTENT_LENGTH) {
-            throw new BaseException("评论内容不能超过 " + MAX_CONTENT_LENGTH + " 个字符");
+        CommentConfig cfg = loadCommentConfig();
+        if (text.length() > cfg.maxContentLength) {
+            throw new BaseException("评论内容不能超过 " + cfg.maxContentLength + " 个字符");
         }
+        // 敏感词过滤（配置了才校验，命中直接拒绝并给出明确提示）
+        String hit = matchSensitiveWord(text, cfg.sensitiveWords);
+        if (hit != null) {
+            throw new BaseException("评论内容包含敏感词「" + hit + "」，请修改后重试");
+        }
+        // 发送频率限制（按会员统计库内评论数；0 表示不限制）
+        checkRateLimit(member.getId(), cfg);
+
         long pid = parentId == null ? 0L : parentId;
+        long replyToCommentId = 0L;
+        long replyToMemberId = 0L;
         if (pid > 0) {
             VideoComment parent = videoCommentMapper.selectById(pid);
             if (parent == null || !videoId.equals(parent.getVideoId())) {
@@ -148,12 +176,20 @@ public class VideoCommentService {
             if (parent.getAuditStatus() == null || parent.getAuditStatus() != VideoComment.AUDIT_PASS) {
                 throw new BaseException("回复的评论已删除或未通过审核");
             }
+            // 回复的是某条回复：parent_id 仍归到其顶级评论，同时记录被回复的目标评论与会员
+            if (parent.getParentId() != null && parent.getParentId() > 0) {
+                replyToCommentId = parent.getId();
+                replyToMemberId = parent.getMemberId() == null ? 0L : parent.getMemberId();
+                pid = parent.getParentId();
+            }
         }
         VideoComment comment = new VideoComment();
         comment.setVideoId(videoId);
         comment.setMemberId(member.getId());
         comment.setContent(text);
         comment.setParentId(pid);
+        comment.setReplyToCommentId(replyToCommentId > 0 ? replyToCommentId : null);
+        comment.setReplyToMemberId(replyToMemberId > 0 ? replyToMemberId : null);
         // 先审后发：新评论默认待审（audit_status=0），管理员在「内容管理 → 视频评论」通过后才在小程序展示
         comment.setAuditStatus(VideoComment.AUDIT_PENDING);
         comment.setCreateBy(member.getId());
@@ -289,6 +325,113 @@ public class VideoCommentService {
     // ==================================================================
 
     /**
+     * 评论配置（解析 sys_config.mall.comment，坏 JSON 或缺失时回退默认值）。
+     */
+    private CommentConfig loadCommentConfig() {
+        CommentConfig cfg = new CommentConfig();
+        String raw = sysConfigService.selectConfigByKey(CFG_COMMENT);
+        if (StringUtils.isBlank(raw)) {
+            return cfg;
+        }
+        try {
+            JSONObject json = JSON.parseObject(raw);
+            if (json == null) {
+                return cfg;
+            }
+            JSONArray words = json.getJSONArray("sensitiveWords");
+            if (words != null) {
+                for (int i = 0; i < words.size(); i++) {
+                    String w = words.getString(i);
+                    if (StringUtils.isNotBlank(w)) {
+                        cfg.sensitiveWords.add(w.trim());
+                    }
+                }
+            }
+            Integer maxLen = json.getInteger("maxContentLength");
+            if (maxLen != null && maxLen > 0) {
+                cfg.maxContentLength = Math.min(maxLen, MAX_CONTENT_LENGTH);
+            }
+            Integer maxMinute = json.getInteger("maxPerMinute");
+            if (maxMinute != null && maxMinute >= 0) {
+                cfg.maxPerMinute = maxMinute;
+            }
+            Integer maxDay = json.getInteger("maxPerDay");
+            if (maxDay != null && maxDay >= 0) {
+                cfg.maxPerDay = maxDay;
+            }
+        } catch (Exception ignore) {
+            // 配置坏 JSON 降级为默认值，不阻塞评论提交
+        }
+        return cfg;
+    }
+
+    /**
+     * 敏感词匹配（忽略大小写），命中返回第一个词，未命中返回 null。
+     */
+    private String matchSensitiveWord(String text, List<String> words) {
+        if (words == null || words.isEmpty() || StringUtils.isBlank(text)) {
+            return null;
+        }
+        String lower = text.toLowerCase();
+        for (String w : words) {
+            if (StringUtils.isNotBlank(w) && lower.contains(w.toLowerCase())) {
+                return w;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * 发评频率限制：统计该会员最近 1 分钟 / 最近 1 天已提交的评论数。
+     */
+    private void checkRateLimit(Long memberId, CommentConfig cfg) {
+        LocalDateTime now = LocalDateTime.now();
+        if (cfg.maxPerMinute > 0) {
+            LambdaQueryWrapper<VideoComment> qw = new LambdaQueryWrapper<>();
+            qw.eq(VideoComment::getMemberId, memberId);
+            qw.ge(VideoComment::getCreateTime, now.minusMinutes(1));
+            int count = videoCommentMapper.selectCount(qw).intValue();
+            if (count >= cfg.maxPerMinute) {
+                throw new BaseException("评论过于频繁，请 " + cfg.maxPerMinute + " 分钟后再试");
+            }
+        }
+        if (cfg.maxPerDay > 0) {
+            LambdaQueryWrapper<VideoComment> qw = new LambdaQueryWrapper<>();
+            qw.eq(VideoComment::getMemberId, memberId);
+            qw.ge(VideoComment::getCreateTime, now.minusDays(1));
+            int count = videoCommentMapper.selectCount(qw).intValue();
+            if (count >= cfg.maxPerDay) {
+                throw new BaseException("今日评论次数已达上限（" + cfg.maxPerDay + " 条），请明天再试");
+            }
+        }
+    }
+
+    /**
+     * 批量查询会员昵称：{会员id -> 昵称}，全员昵称为空。
+     */
+    private Map<Long, String> loadNicknameMap(List<Long> memberIds) {
+        if (memberIds == null || memberIds.isEmpty()) {
+            return Collections.emptyMap();
+        }
+        List<Member> members = memberMapper.selectBatchIds(memberIds);
+        if (members == null || members.isEmpty()) {
+            return Collections.emptyMap();
+        }
+        return members.stream().collect(Collectors.toMap(Member::getId,
+                m -> StringUtils.defaultIfBlank(m.getNickname(), "会员#" + m.getId()), (a, b) -> a));
+    }
+
+    /**
+     * 评论配置（sys_config.mall.comment）。
+     */
+    private static class CommentConfig {
+        List<String> sensitiveWords = new ArrayList<>();
+        int maxContentLength = MAX_CONTENT_LENGTH;
+        int maxPerMinute = 5;
+        int maxPerDay = 50;
+    }
+
+    /**
      * 删除评论及其所有回复，并按删除的已通过数量回退视频评论数。
      */
     private int deleteWithChildren(VideoComment root) {
@@ -365,6 +508,9 @@ public class VideoCommentService {
                 }
             });
         }
+        List<Long> replyTargetIds = vos.stream().map(VideoCommentVO::getReplyToMemberId)
+                .filter(it -> it != null && it > 0).distinct().collect(Collectors.toList());
+        Map<Long, String> replyNickMap = loadNicknameMap(replyTargetIds);
         List<Long> parentIds = vos.stream().map(VideoCommentVO::getParentId)
                 .filter(it -> it != null && it > 0).distinct().collect(Collectors.toList());
         if (!parentIds.isEmpty()) {
@@ -372,21 +518,20 @@ public class VideoCommentService {
             if (!parents.isEmpty()) {
                 List<Long> parentMemberIds = parents.stream().map(VideoComment::getMemberId)
                         .filter(it -> it != null).distinct().collect(Collectors.toList());
-                Map<Long, String> nickMap = Collections.emptyMap();
-                if (!parentMemberIds.isEmpty()) {
-                    List<Member> members = memberMapper.selectBatchIds(parentMemberIds);
-                    nickMap = members.stream().collect(Collectors.toMap(Member::getId,
-                            m -> StringUtils.defaultIfBlank(m.getNickname(), "会员#" + m.getId()), (a, b) -> a));
-                }
+                Map<Long, String> nickMap = loadNicknameMap(parentMemberIds);
                 Map<Long, Long> parentMemberIdMap = parents.stream()
                         .collect(Collectors.toMap(VideoComment::getId, VideoComment::getMemberId, (a, b) -> a));
-                Map<Long, String> finalNickMap = nickMap;
                 vos.forEach(v -> {
+                    Long replyMemberId = v.getReplyToMemberId();
+                    if (replyMemberId != null && replyMemberId > 0) {
+                        v.setParentMemberNickname(replyNickMap.getOrDefault(replyMemberId, "会员#" + replyMemberId));
+                        return;
+                    }
                     Long pmid = v.getParentId();
                     if (pmid != null && pmid > 0) {
                         Long uid = parentMemberIdMap.get(pmid);
                         if (uid != null) {
-                            v.setParentMemberNickname(finalNickMap.getOrDefault(uid, "会员#" + uid));
+                            v.setParentMemberNickname(nickMap.getOrDefault(uid, "会员#" + uid));
                         }
                     }
                 });
