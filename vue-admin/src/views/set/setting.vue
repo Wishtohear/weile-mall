@@ -180,6 +180,21 @@
       </el-form-item>
     </el-form>
 
+    <!-- 下载配置：单会员每天下载次数上限（sys_config.mall.videoDownload，V25） -->
+    <el-form v-else-if="activeKey === CFG_VIDEO_DOWNLOAD" label-width="140px" class="mt20">
+      <el-alert
+        type="info"
+        :closable="false"
+        title="下载配置"
+        description="单会员每天可下载视频的次数上限；填 0 表示不限制。每次下载会在「内容管理 → 下载记录」留痕。"
+        class="mb20"
+      />
+      <el-form-item label="每天下载上限">
+        <el-input-number v-model="downloadCfg.maxPerDay" :min="0" :max="999" controls-position="right"/>
+        <span class="ml10 text-gray">0 表示不限制</span>
+      </el-form-item>
+    </el-form>
+
     <!-- 原有富文本配置（客服/隐私/常见问题/关于我们）保持不变 -->
     <template v-else>
       <Editor v-model="currentConfig.configValue" placeholder="请输入内容" type="url"></Editor>
@@ -202,9 +217,14 @@ const CFG_HOME_SLOGAN = 'mall.homeSlogan'
 const CFG_HOME_VIDEO_PROMO = 'mall.homeVideoPromo'
 const CFG_HOME_INTRO_VIDEO = 'mall.homeIntroVideo'
 const CFG_COMMENT = 'mall.comment'
+const CFG_VIDEO_DOWNLOAD = 'mall.videoDownload'
 
 function emptyCommentCfg() {
   return {sensitiveWordsText: '', maxContentLength: 1000, maxPerMinute: 5, maxPerDay: 50}
+}
+
+function emptyDownloadCfg() {
+  return {maxPerDay: 0}
 }
 
 function emptyCompanyCard() {
@@ -245,6 +265,7 @@ export default {
       CFG_HOME_VIDEO_PROMO,
       CFG_HOME_INTRO_VIDEO,
       CFG_COMMENT,
+      CFG_VIDEO_DOWNLOAD,
       activeKey: 'mall.contact',
       tabList: [
         {label: '客服配置', value: 'mall.contact'},
@@ -258,6 +279,7 @@ export default {
         {label: '首页视频位', value: CFG_HOME_VIDEO_PROMO},
         {label: '介绍横卡', value: CFG_HOME_INTRO_VIDEO},
         {label: '评论配置', value: CFG_COMMENT},
+        {label: '下载配置', value: CFG_VIDEO_DOWNLOAD},
       ],
       configList: [],
       currentConfig: {
@@ -271,6 +293,7 @@ export default {
       videoPromo: emptyVideoPromo(),
       introVideo: emptyIntroVideo(),
       commentCfg: emptyCommentCfg(),
+      downloadCfg: emptyDownloadCfg(),
       saving: false,
     }
   },
@@ -305,6 +328,11 @@ export default {
           maxContentLength: parsed.maxContentLength || 1000,
           maxPerMinute: parsed.maxPerMinute != null ? parsed.maxPerMinute : 5,
           maxPerDay: parsed.maxPerDay != null ? parsed.maxPerDay : 50,
+        }
+      } else if (this.activeKey === CFG_VIDEO_DOWNLOAD) {
+        const parsed = safeParse(value, {})
+        this.downloadCfg = {
+          maxPerDay: parsed.maxPerDay != null ? parsed.maxPerDay : 0,
         }
       }
     },
@@ -358,6 +386,9 @@ export default {
           maxPerMinute: this.commentCfg.maxPerMinute,
           maxPerDay: this.commentCfg.maxPerDay,
         })
+      }
+      if (this.activeKey === CFG_VIDEO_DOWNLOAD) {
+        return JSON.stringify({maxPerDay: this.downloadCfg.maxPerDay})
       }
       return this.currentConfig.configValue
     },
