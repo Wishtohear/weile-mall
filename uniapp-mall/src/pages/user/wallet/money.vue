@@ -12,7 +12,7 @@
           ></view>
         </view>
         <view class="ss-flex ss-row-between ss-col-center ss-m-t-64">
-          <view class="money-num">{{ state.showMoney ? userInfo.money : '*****' }}</view>
+          <view class="money-num">{{ state.showMoney ? (state.balance || userInfo.money || '0.00') : '*****' }}</view>
           <button class="ss-reset-button topup-btn" @tap="sheep.$router.go('/pages/pay/withdraw')">
             提现
           </button>
@@ -99,6 +99,7 @@
     pagination,
     loadStatus: '',
     today: '',
+    balance: '',
   });
 
   const tabMaps = [
@@ -127,26 +128,37 @@
 
   async function getLogList(page = 1, list_rows = 8) {
     state.loadStatus = 'loading';
-    let res = await sheep.$api.user.wallet.log({
-      type: 'money',
-      tab: tabMaps[state.currentTab].value,
-      list_rows,
-      page,
-      date: appendTimeHMS(state.date),
-    });
-    if (res.error === 0) {
-      let list = _.concat(state.pagination.data, res.data.list.data);
+    try {
+      const res = await sheep.$api.user.wallet.log({
+        tab: tabMaps[state.currentTab].value,
+        page: page - 1,
+        size: list_rows,
+        start: appendTimeHMS(state.date)[0],
+        end: appendTimeHMS(state.date)[1],
+      });
+      const { ok, data, msg } = sheep.$helper.unwrap(res);
+      if (!ok || !data) {
+        state.loadStatus = 'noMore';
+        return;
+      }
+      const rows = Array.isArray(data.content) ? data.content : [];
       state.pagination = {
-        ...res.data.list,
-        data: list,
-        income: res.data.income,
-        expense: res.data.expense,
+        data: _.concat(state.pagination.data, rows),
+        current_page: page,
+        total: Number(data.totalElements || 0),
+        last_page: Number(data.totalPages || 1),
+        income: Number(data.income || 0),
+        expense: Number(data.expense || 0),
       };
+      state.balance = Number(data.balance || 0).toFixed(2);
       if (state.pagination.current_page < state.pagination.last_page) {
         state.loadStatus = 'more';
       } else {
         state.loadStatus = 'noMore';
       }
+    } catch (e) {
+      state.loadStatus = 'noMore';
+      sheep.$helper.toast('钱包明细加载失败，请稍后重试');
     }
   }
   onLoad(async (options) => {

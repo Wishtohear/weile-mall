@@ -318,7 +318,7 @@ export default {
   wallet: {
     log: (params) =>
       request({
-        url: '/user/api/walletLog',
+        url: '/h5/member/wallet',
         method: 'GET',
         params,
         custom: {},

@@ -21,9 +21,36 @@
             <view class="summary-num">{{ agentInfo.settled_commission || '0.00' }}</view>
           </view>
         </view>
-        <button class="ss-reset-button withdraw-btn ss-m-t-30" @tap="goWithdraw">申请提现</button>
+        <view class="ss-flex ss-m-t-30">
+          <button class="ss-reset-button withdraw-btn" @tap="goWithdraw">申请提现</button>
+          <button class="ss-reset-button withdraw-btn ss-m-l-20" @tap="openTransfer">转余额</button>
+        </view>
       </view>
     </view>
+
+    <!-- 佣金转余额弹层 -->
+    <su-popup :show="state.showTransfer" type="bottom" round="20" @close="state.showTransfer = false" showClose>
+      <view class="ss-p-x-20 ss-p-y-30">
+        <view class="transfer-title ss-m-b-10 ss-m-l-20">佣金转余额</view>
+        <view class="transfer-tip ss-m-b-30 ss-m-l-20">
+          可转金额 {{ availableAmount }} 元，转入后可在钱包余额中查看
+        </view>
+        <view class="ss-flex ss-col-center border-bottom ss-m-b-30 ss-m-x-20 transfer-input-row">
+          <text class="transfer-unit">￥</text>
+          <input
+            v-model="state.transferAmount"
+            class="ss-flex-1 transfer-input"
+            type="digit"
+            placeholder="请输入转入金额"
+          />
+        </view>
+        <button
+          class="ss-reset-button withdraw-btn transfer-btn"
+          :disabled="state.transferring"
+          @tap="confirmTransfer"
+        >{{ state.transferring ? '转入中…' : '确认转入' }}</button>
+      </view>
+    </su-popup>
 
     <!-- 记录列表 -->
     <view v-if="state.loading && state.list.length === 0" class="loading">
@@ -93,6 +120,9 @@
     page: 0,
     totalPages: 0,
     loadStatus: 'more',
+    showTransfer: false,
+    transferAmount: '',
+    transferring: false,
   });
 
   const agentInfo = computed(() => sheep.$store('user').agentInfo || {});
@@ -137,6 +167,42 @@
 
   function goWithdraw() {
     sheep.$router.go('/pages/pay/withdraw');
+  }
+
+  function openTransfer() {
+    state.transferAmount = '';
+    state.showTransfer = true;
+  }
+
+  async function confirmTransfer() {
+    const amount = Number(state.transferAmount);
+    if (!amount || amount <= 0) {
+      sheep.$helper.toast('请输入正确的转入金额');
+      return;
+    }
+    if (amount > Number(availableAmount.value)) {
+      sheep.$helper.toast('转入金额不能超过可提现佣金');
+      return;
+    }
+    if (state.transferring) return;
+    state.transferring = true;
+    try {
+      const res = await sheep.$api.commission.transfer({ amount });
+      const { ok, msg } = sheep.$helper.unwrap(res);
+      if (!ok) {
+        sheep.$helper.toast(msg || '转入失败，请稍后重试');
+        return;
+      }
+      state.showTransfer = false;
+      sheep.$helper.toast('已转入钱包余额');
+      sheep.$store('user').getAgentInfo();
+      sheep.$store('user').getInfo();
+      reload();
+    } catch (e) {
+      sheep.$helper.toast('转入失败，请检查网络后重试');
+    } finally {
+      state.transferring = false;
+    }
   }
 
   onLoad(() => {
@@ -204,6 +270,42 @@
       background-color: #ffffff;
       color: #1a1a1a;
     }
+  }
+
+  .transfer-title {
+    font-size: 32rpx;
+    font-weight: 600;
+    color: #333333;
+  }
+
+  .transfer-tip {
+    font-size: 24rpx;
+    color: #999999;
+  }
+
+  .transfer-input-row {
+    height: 100rpx;
+  }
+
+  .transfer-unit {
+    font-size: 44rpx;
+    color: #333333;
+    margin-right: 12rpx;
+  }
+
+  .transfer-input {
+    font-size: 36rpx;
+    color: #333333;
+  }
+
+  .transfer-btn {
+    width: 100%;
+    height: 80rpx;
+    line-height: 80rpx;
+    border-radius: 40rpx;
+    background-color: var(--ui-BG-Main);
+    color: #ffffff;
+    font-size: 28rpx;
   }
 
   .wallet-list {
