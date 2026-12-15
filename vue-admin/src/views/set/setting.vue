@@ -276,6 +276,21 @@
       <el-button icon="el-icon-plus" class="mt20" @click="addService">添加保障项</el-button>
     </div>
 
+    <!-- 分享海报配置：邀请海报背景图（sys_config.mall.poster，V30） -->
+    <el-form v-else-if="activeKey === CFG_POSTER" label-width="140px" class="mt20">
+      <el-alert
+        type="info"
+        :closable="false"
+        title="分享海报配置"
+        description="海报背景图用于小程序「生成海报」的邀请海报；留空或加载失败时自动降级为内置纯色背景。"
+        class="mb20"
+      />
+      <el-form-item label="海报背景图">
+        <oss-image-upload v-model="posterCfg.bg" :limit="1"/>
+        <div class="text-gray fs12">建议竖版 3:4，留空则使用内置纯色背景</div>
+      </el-form-item>
+    </el-form>
+
     <!-- 原有富文本配置（客服/隐私/常见问题/关于我们）保持不变 -->
     <template v-else>
       <Editor v-model="currentConfig.configValue" placeholder="请输入内容" type="url"></Editor>
@@ -301,6 +316,7 @@ const CFG_COMMENT = 'mall.comment'
 const CFG_VIDEO_DOWNLOAD = 'mall.videoDownload'
 const CFG_VR = 'mall.vr'
 const CFG_PRODUCT_SERVICE = 'mall.productService'
+const CFG_POSTER = 'mall.poster'
 
 function emptyCommentCfg() {
   return {sensitiveWordsText: '', maxContentLength: 1000, maxPerMinute: 5, maxPerDay: 50}
@@ -323,6 +339,10 @@ function emptyVrCfg() {
       {name: '胡桃', color: '#7A5230'},
     ],
   }
+}
+
+function emptyPosterCfg() {
+  return {bg: ''}
 }
 
 function emptyCompanyCard() {
@@ -366,6 +386,7 @@ export default {
       CFG_VIDEO_DOWNLOAD,
       CFG_VR,
       CFG_PRODUCT_SERVICE,
+      CFG_POSTER,
       activeKey: 'mall.contact',
       tabList: [
         {label: '客服配置', value: 'mall.contact'},
@@ -382,6 +403,7 @@ export default {
         {label: '下载配置', value: CFG_VIDEO_DOWNLOAD},
         {label: 'VR演示厅', value: CFG_VR},
         {label: '服务保障', value: CFG_PRODUCT_SERVICE},
+        {label: '分享海报', value: CFG_POSTER},
       ],
       configList: [],
       currentConfig: {
@@ -398,6 +420,7 @@ export default {
       downloadCfg: emptyDownloadCfg(),
       vrCfg: emptyVrCfg(),
       productService: [],
+      posterCfg: emptyPosterCfg(),
       saving: false,
     }
   },
@@ -458,6 +481,11 @@ export default {
               image: it.image || '',
             }))
           : []
+      } else if (this.activeKey === CFG_POSTER) {
+        const parsed = safeParse(value, {})
+        this.posterCfg = Object.assign(emptyPosterCfg(), {
+          bg: parsed.bg || '',
+        })
       }
     },
     getData() {
@@ -532,6 +560,9 @@ export default {
             description: it.description || '',
             image: it.image || '',
           })))
+      }
+      if (this.activeKey === CFG_POSTER) {
+        return JSON.stringify({bg: this.posterCfg.bg || ''})
       }
       return this.currentConfig.configValue
     },
