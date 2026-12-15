@@ -168,6 +168,7 @@ cp ruoyi-admin/src/main/resources/application-dev.yml.example \
 | `V20__create_cms_video_comment.sql` | 视频评论表 + `cms_video_case.comment_count` | 评论存储与计数 |
 | `V21__cms_video_comment_menu.sql` | 「视频评论」菜单 + 4 权限码 + 超管授权 | 管理端动态菜单 |
 | `V22__cms_video_comment_audit_default.sql` | `audit_status` 默认值改为 0 | 评论先审后发 |
+| `V23__mkt_distribution_second_level.sql` | 默认佣金规则 `rate2` 由 0 改为 0.05 | 二级分销生效 |
 
 ```bash
 # 2. 打包并启动（首次启动会自动执行全部迁移，约 1 分钟）
@@ -287,7 +288,7 @@ SHOPRO_APPID        = wx________________   # ⚠️ 需替换为威勒自己的�
 - 文档基线（docs/00–13）与工程约定（AGENTS.md）
 - **阻塞项修复**：`application-dev.yml`、分享 spm 链路、分销 url 前缀、响应形态统一、权限注解补齐
 - **S1 存储抽象层**：`StorageService` + 阿里云/七牛双实现 + 视频上传接口（17 个单测通过）
-- **Flyway 自动迁移**：V1–V14，空库初始化与重复启动均实测幂等
+- **Flyway 自动迁移**：V1–V23，空库初始化与重复启动均实测幂等
 - **S2 后端**：产品介绍/商品参数/分类树、视频案例域、预约申请、会员点数/收藏/申请、分销域（申请/佣金/提现）、首页聚合接口、`sys_config` 默认值
 - **S3 管理端**：分销 4 页、会员申请、预约申请改造、视频案例/系列 2 页、商品参数内嵌、企业名片 + 首页配置
 - **S4 小程序换皮 + 5 tab**：`graphite` 石墨黑主题、5 tab 配置（第 3 项 VR 纯文字）、3 个新 tab 骨架页、卡片描边替代阴影、`wl-*` 换皮工具类
@@ -299,6 +300,7 @@ SHOPRO_APPID        = wx________________   # ⚠️ 需替换为威勒自己的�
 - **视频会员下载**：`/h5/video/download/{id}` 签名地址（5 分钟有效）、`ums_member.level>0` 会员判定、企业/门店会员申请审核通过自动升级、管理端会员等级切换、小程序下载并保存相册
 - **在线客服 + 外部平台对接**：`/h5/chat/{poll,send,read}` REST 轮询、管理端会话管理与回复、外部平台配置（通用 Webhook / 企业微信机器人 / 飞书机器人）、消息异步推送与推送日志、`/no-auth/chat/platform/callback` 入站回推
 - **视频评论**：`/no-auth/video/comment/list/{videoId}`、`/h5/video/comment/{videoId}` 发表/回复/删除自己的评论、视频详情 `commentCount` 冗余计数、小程序视频详情页评论弹层、管理端「内容管理 → 视频评论」审核与删除
+- **二级分销（rate2 生效）**：V23 默认 `rate2=5%`，订单完成同时生成一级/二级佣金流水（各自按 `order_id+level` 幂等，二级上级须为正常分销商、防成环）、分销中心团队统计按一级/二级拆分、明细与分销订单返回层级文案、管理端佣金流水按层级筛选
 
 未开始/待验收：
 - 七牛真实凭证未配（D14），视频上传/播放未真实联调
