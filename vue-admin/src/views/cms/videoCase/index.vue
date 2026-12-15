@@ -67,10 +67,10 @@
           <p class="text-gray">{{ sizeText(row.sizeBytes) }}</p>
         </template>
       </el-table-column>
-      <el-table-column label="数据" width="130">
+      <el-table-column label="数据" width="150">
         <template slot-scope="{ row }">
           <p>播放：{{ row.viewCount || 0 }}</p>
-          <p>赞：{{ row.likeCount || 0 }} / 藏：{{ row.collectCount || 0 }}</p>
+          <p>赞：{{ row.likeCount || 0 }} / 藏：{{ row.collectCount || 0 }} / 评：{{ row.commentCount || 0 }}</p>
         </template>
       </el-table-column>
       <el-table-column label="置顶/排序" width="100" align="center">
