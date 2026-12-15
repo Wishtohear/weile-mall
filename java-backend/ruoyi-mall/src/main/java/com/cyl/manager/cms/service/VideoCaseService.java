@@ -1,22 +1,27 @@
 package com.cyl.manager.cms.service;
 
+import com.alibaba.fastjson.JSON;
+import com.alibaba.fastjson.JSONObject;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.cyl.manager.cms.convert.VideoCaseConvert;
 import com.cyl.manager.cms.domain.entity.VideoCase;
 import com.cyl.manager.cms.domain.entity.VideoCategory;
+import com.cyl.manager.cms.domain.entity.VideoDownloadLog;
 import com.cyl.manager.cms.domain.entity.VideoInteraction;
 import com.cyl.manager.cms.domain.query.VideoCaseQuery;
 import com.cyl.manager.cms.domain.vo.VideoCaseVO;
 import com.cyl.manager.cms.mapper.VideoCaseMapper;
 import com.cyl.manager.cms.mapper.VideoCategoryMapper;
+import com.cyl.manager.cms.mapper.VideoDownloadLogMapper;
 import com.cyl.manager.cms.mapper.VideoInteractionMapper;
 import com.github.pagehelper.Page;
 import com.github.pagehelper.PageHelper;
 import com.ruoyi.common.exception.base.BaseException;
 import com.ruoyi.common.storage.StorageRouter;
 import com.ruoyi.common.utils.SecurityUtils;
+import com.ruoyi.system.service.ISysConfigService;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.PageImpl;
@@ -47,6 +52,8 @@ public class VideoCaseService {
     private static final int TYPE_LIKE = 1;
     /** 互动类型：收藏 */
     private static final int TYPE_COLLECT = 2;
+    /** 下载配置 sys_config 键（V25） */
+    private static final String CFG_VIDEO_DOWNLOAD = "mall.videoDownload";
 
     @Autowired
     private VideoCaseMapper videoCaseMapper;
@@ -56,6 +63,12 @@ public class VideoCaseService {
     private VideoInteractionMapper videoInteractionMapper;
     @Autowired
     private com.cyl.manager.cms.mapper.VideoCommentMapper videoCommentMapper;
+    @Autowired
+    private VideoDownloadLogMapper videoDownloadLogMapper;
+    @Autowired
+    private com.cyl.manager.cms.service.VideoDownloadLogService videoDownloadLogService;
+    @Autowired
+    private ISysConfigService sysConfigService;
     @Autowired
     private VideoCaseConvert convert;
     @Autowired
@@ -111,6 +124,9 @@ public class VideoCaseService {
         LambdaQueryWrapper<com.cyl.manager.cms.domain.entity.VideoComment> cw = new LambdaQueryWrapper<>();
         cw.eq(com.cyl.manager.cms.domain.entity.VideoComment::getVideoId, id);
         videoCommentMapper.delete(cw);
+        LambdaQueryWrapper<VideoDownloadLog> dw = new LambdaQueryWrapper<>();
+        dw.eq(VideoDownloadLog::getVideoId, id);
+        videoDownloadLogMapper.delete(dw);
         return videoCaseMapper.deleteById(id);
     }
 
@@ -196,13 +212,52 @@ public class VideoCaseService {
         if (StringUtils.isBlank(key)) {
             throw new BaseException("该视频暂无可下载文件");
         }
+        // 单日下载次数限制（sys_config.mall.videoDownload.maxPerDay，0 表示不限制）
+        int maxPerDay = loadDownloadMaxPerDay();
+        if (maxPerDay > 0) {
+            int todayCount = videoDownloadLogService.countTodayByMember(member.getId());
+            if (todayCount >= maxPerDay) {
+                throw new BaseException("今日下载次数已达上限（" + maxPerDay + " 次），请明天再试");
+            }
+        }
         long expireSeconds = 300L;
         String url = storageRouter.getSignedUrl(key, expireSeconds);
+        // 记录下载（频控与统计用）
+        VideoDownloadLog log = new VideoDownloadLog();
+        log.setVideoId(id);
+        log.setVideoTitle(video.getTitle());
+        log.setMemberId(member.getId());
+        log.setMemberNickname(member.getNickname());
+        log.setCreateTime(LocalDateTime.now());
+        videoDownloadLogMapper.insert(log);
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("url", url);
         result.put("expire", System.currentTimeMillis() / 1000 + expireSeconds);
         result.put("filename", buildDownloadFilename(video, key));
+        if (maxPerDay > 0) {
+            result.put("remainingToday", Math.max(0, maxPerDay - videoDownloadLogService.countTodayByMember(member.getId())));
+        }
         return result;
+    }
+
+    /**
+     * 读取下载配置的单日上限（坏 JSON 或缺失时返回 0 = 不限制）。
+     */
+    private int loadDownloadMaxPerDay() {
+        String raw = sysConfigService.selectConfigByKey(CFG_VIDEO_DOWNLOAD);
+        if (StringUtils.isBlank(raw)) {
+            return 0;
+        }
+        try {
+            JSONObject json = JSON.parseObject(raw);
+            if (json == null) {
+                return 0;
+            }
+            Integer v = json.getInteger("maxPerDay");
+            return v == null || v < 0 ? 0 : v;
+        } catch (Exception ignore) {
+            return 0;
+        }
     }
 
     private String buildDownloadFilename(VideoCase video, String key) {
