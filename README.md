@@ -309,6 +309,7 @@ SHOPRO_APPID        = wx________________   # ⚠️ 需替换为威勒自己的�
 - **视频下载频控与统计**：V25 每次下载写入 `cms_video_download_log`，单会员每天下载上限可配置（`sys_config.mall.videoDownload.maxPerDay`，0 不限制），管理端「内容管理 → 下载记录」可查询
 - **佣金转余额接入钱包**：V26 新增 `ums_member_account.money_balance` 与 `ums_member_balance_log`，转余额真实入账并写流水；小程序钱包页/佣金页转余额、管理端「余额流水」页与会员列表余额/佣金真实展示
 - **VR 演示厅体验优化**：V27 新增 `sys_config.mall.vr`，小程序 VR 页右下角调色盘（色板叠加色调）与背景音乐开关，管理端「内容配置 → VR演示厅」维护
+- **分享海报恢复可用**：`platform.share.methods` 恢复 `poster`，内置邀请海报模板（纯色背景 + 头像昵称 + 带 `spm` 邀请二维码），不依赖缺失静态背景图
 
 未开始/待验收：
 - 七牛真实凭证未配（D14），视频上传/播放未真实联调
