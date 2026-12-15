@@ -114,7 +114,7 @@
           <template #rightBottom>
             <view class="ss-flex commission-box ss-row-between ss-m-t-10">
               <view class="ss-flex">
-                <text class="name">佣金：</text>
+                <text class="name">{{ item.level_text || '佣金' }}：</text>
                 <text class="commission-num">{{ item.rewards[0]?.commission }}</text>
               </view>
               <view class="order-status">
