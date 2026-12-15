@@ -242,6 +242,40 @@
       </el-form-item>
     </el-form>
 
+    <!-- 服务保障配置：商品详情页保障区块（sys_config.mall.productService，V29） -->
+    <div v-else-if="activeKey === CFG_PRODUCT_SERVICE" class="mt20">
+      <el-alert
+        type="info"
+        :closable="false"
+        title="服务保障配置"
+        description="商品详情页「保障」区块展示的保障项，每项包含名称、说明和图标（可选）。"
+        class="mb20"
+      />
+      <el-table :data="productService" border size="small" style="width: 100%">
+        <el-table-column label="图标" width="120" align="center">
+          <template slot-scope="scope">
+            <oss-image-upload v-model="scope.row.image" :limit="1"/>
+          </template>
+        </el-table-column>
+        <el-table-column label="名称" width="180">
+          <template slot-scope="scope">
+            <el-input v-model="scope.row.name" size="small" placeholder="如 正品保障"/>
+          </template>
+        </el-table-column>
+        <el-table-column label="说明">
+          <template slot-scope="scope">
+            <el-input v-model="scope.row.description" size="small" placeholder="如 官方直供，品质可靠"/>
+          </template>
+        </el-table-column>
+        <el-table-column label="操作" width="80" align="center">
+          <template slot-scope="scope">
+            <el-button type="text" class="text-danger" @click="productService.splice(scope.$index, 1)">删除</el-button>
+          </template>
+        </el-table-column>
+      </el-table>
+      <el-button icon="el-icon-plus" class="mt20" @click="addService">添加保障项</el-button>
+    </div>
+
     <!-- 原有富文本配置（客服/隐私/常见问题/关于我们）保持不变 -->
     <template v-else>
       <Editor v-model="currentConfig.configValue" placeholder="请输入内容" type="url"></Editor>
@@ -266,6 +300,7 @@ const CFG_HOME_INTRO_VIDEO = 'mall.homeIntroVideo'
 const CFG_COMMENT = 'mall.comment'
 const CFG_VIDEO_DOWNLOAD = 'mall.videoDownload'
 const CFG_VR = 'mall.vr'
+const CFG_PRODUCT_SERVICE = 'mall.productService'
 
 function emptyCommentCfg() {
   return {sensitiveWordsText: '', maxContentLength: 1000, maxPerMinute: 5, maxPerDay: 50}
@@ -330,6 +365,7 @@ export default {
       CFG_COMMENT,
       CFG_VIDEO_DOWNLOAD,
       CFG_VR,
+      CFG_PRODUCT_SERVICE,
       activeKey: 'mall.contact',
       tabList: [
         {label: '客服配置', value: 'mall.contact'},
@@ -345,6 +381,7 @@ export default {
         {label: '评论配置', value: CFG_COMMENT},
         {label: '下载配置', value: CFG_VIDEO_DOWNLOAD},
         {label: 'VR演示厅', value: CFG_VR},
+        {label: '服务保障', value: CFG_PRODUCT_SERVICE},
       ],
       configList: [],
       currentConfig: {
@@ -360,6 +397,7 @@ export default {
       commentCfg: emptyCommentCfg(),
       downloadCfg: emptyDownloadCfg(),
       vrCfg: emptyVrCfg(),
+      productService: [],
       saving: false,
     }
   },
@@ -410,6 +448,16 @@ export default {
           bgmName: parsed.bgmName || '',
           palette,
         }
+      } else if (this.activeKey === CFG_PRODUCT_SERVICE) {
+        const arr = safeParse(value, [])
+        this.productService = Array.isArray(arr)
+          ? arr.map(it => ({
+              id: it.id != null ? it.id : Date.now() + Math.floor(Math.random() * 1000),
+              name: it.name || '',
+              description: it.description || '',
+              image: it.image || '',
+            }))
+          : []
       }
     },
     getData() {
@@ -475,6 +523,16 @@ export default {
             .map(it => ({name: it.name || '', color: it.color || ''})),
         })
       }
+      if (this.activeKey === CFG_PRODUCT_SERVICE) {
+        return JSON.stringify((this.productService || [])
+          .filter(it => it && (it.name || it.description))
+          .map((it, idx) => ({
+            id: it.id != null ? it.id : idx + 1,
+            name: it.name || '',
+            description: it.description || '',
+            image: it.image || '',
+          })))
+      }
       return this.currentConfig.configValue
     },
     // 保存前的业务校验：给出明确错误信息，不静默失败
@@ -530,6 +588,9 @@ export default {
     },
     addVrColor() {
       this.vrCfg.palette.push({name: '', color: ''})
+    },
+    addService() {
+      this.productService.push({id: Date.now(), name: '', description: '', image: ''})
     }
   },
   created() {
