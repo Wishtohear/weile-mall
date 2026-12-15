@@ -159,6 +159,43 @@
             <text class="vr-right-text">返回首页</text>
           </view>
         </view>
+
+        <!-- 右下角辅助工具：调色盘（配色）+ 背景音乐开关 -->
+        <view class="vr-tools">
+          <view class="vr-tool-btn wl-tap" :class="{ active: state.paletteOpen }" @tap="togglePalette">
+            <text class="vr-tool-icon" :class="state.paletteColor ? 'cicon-palette' : 'cicon-palette-o'"></text>
+          </view>
+          <view class="vr-tool-btn wl-tap" :class="{ active: state.bgmPlaying }" @tap="toggleBgm">
+            <text class="vr-tool-icon" :class="state.bgmPlaying ? 'cicon-music' : 'cicon-music-off'"></text>
+          </view>
+        </view>
+
+        <!-- 调色盘面板 -->
+        <view v-if="state.paletteOpen" class="vr-palette">
+          <view class="vr-palette-title">调色盘</view>
+          <view class="vr-palette-list">
+            <view
+              v-for="(c, idx) in state.palette"
+              :key="idx"
+              class="vr-palette-item wl-tap"
+              :class="{ active: state.paletteColor === (c.color || '') }"
+              @tap="onPickPalette(c)"
+            >
+              <view
+                class="vr-palette-swatch"
+                :style="{ background: c.color || 'transparent', border: c.color ? 'none' : '1rpx dashed #ffffff' }"
+              ></view>
+              <text class="vr-palette-name">{{ c.name || '原色' }}</text>
+            </view>
+          </view>
+        </view>
+
+        <!-- 选中色板后的整体色调叠加 -->
+        <view
+          v-if="state.paletteColor"
+          class="vr-tint"
+          :style="{ background: state.paletteColor }"
+        ></view>
       </block>
     </view>
   </s-layout>
@@ -183,7 +220,7 @@
    * 按 R8：不实现「Ai 设计」入口；右侧保留 模式切换 / VR全景 / 返回首页。
    */
   import { computed, reactive } from 'vue';
-  import { onLoad, onShow } from '@dcloudio/uni-app';
+  import { onLoad, onShow, onHide, onUnload } from '@dcloudio/uni-app';
   import sheep from '@/sheep';
 
   uni.hideTabBar({ fail: () => {} });
@@ -201,7 +238,17 @@
     currentIndex: 0,
     materialId: null,
     spaceId: null,
+    // 右下角工具：调色盘 + 背景音乐（配置来自 sys_config.mall.vr）
+    palette: [],
+    paletteOpen: false,
+    paletteColor: '',
+    bgmUrl: '',
+    bgmName: '',
+    bgmPlaying: false,
+    bgmReady: false,
   });
+
+  let bgmCtx = null;
 
   // 维度编码 -> 场景查询参数
   const dimParamMap = {
@@ -389,12 +436,106 @@
     sheep.$router.go('/pages/index/index');
   }
 
+  /**
+   * 读取 VR 工具配置（sys_config.mall.vr）：背景音乐 + 调色盘色板。
+   * 配置缺失/非法时降级为空，不影响主流程。
+   */
+  async function loadVrConfig() {
+    try {
+      const res = await sheep.$api.data.getSysConfig({ configKey: 'mall.vr' });
+      const { ok, data } = sheep.$helper.unwrap(res);
+      if (!ok || !data) return;
+      const cfg = typeof data === 'string' ? JSON.parse(data) : data;
+      if (!cfg || typeof cfg !== 'object') return;
+      state.bgmUrl = cfg.bgmUrl || '';
+      state.bgmName = cfg.bgmName || '';
+      state.palette = Array.isArray(cfg.palette) ? cfg.palette : [];
+    } catch (e) {
+      // 配置缺失/坏 JSON 降级
+      state.palette = [];
+    }
+  }
+
+  function togglePalette() {
+    if (!state.palette.length) {
+      sheep.$helper.toast('暂未配置配色色板');
+      return;
+    }
+    state.paletteOpen = !state.paletteOpen;
+  }
+
+  function onPickPalette(c) {
+    const color = c && c.color ? c.color : '';
+    state.paletteColor = state.paletteColor === color ? '' : color;
+    if (!state.paletteColor) {
+      sheep.$helper.toast('已恢复原色');
+    } else {
+      sheep.$helper.toast(`已切换配色：${c.name || '自定义'}`);
+    }
+  }
+
+  function ensureBgmContext() {
+    if (bgmCtx) return bgmCtx;
+    if (typeof uni.createInnerAudioContext !== 'function') return null;
+    bgmCtx = uni.createInnerAudioContext();
+    bgmCtx.src = state.bgmUrl;
+    bgmCtx.loop = true;
+    bgmCtx.onPlay(() => {
+      state.bgmPlaying = true;
+    });
+    bgmCtx.onPause(() => {
+      state.bgmPlaying = false;
+    });
+    bgmCtx.onStop(() => {
+      state.bgmPlaying = false;
+    });
+    bgmCtx.onEnded(() => {
+      state.bgmPlaying = false;
+    });
+    bgmCtx.onError(() => {
+      state.bgmPlaying = false;
+      sheep.$helper.toast('背景音乐播放失败，请检查音乐地址');
+    });
+    return bgmCtx;
+  }
+
+  function toggleBgm() {
+    if (!state.bgmUrl) {
+      sheep.$helper.toast('暂未配置背景音乐');
+      return;
+    }
+    const ctx = ensureBgmContext();
+    if (!ctx) {
+      sheep.$helper.toast('当前环境不支持背景音乐播放');
+      return;
+    }
+    if (state.bgmPlaying) {
+      ctx.pause();
+    } else {
+      ctx.play();
+    }
+  }
+
   onLoad(() => {
     reloadAll();
+    loadVrConfig();
   });
 
   onShow(() => {
     uni.hideTabBar({ fail: () => {} });
+  });
+
+  onHide(() => {
+    if (bgmCtx && state.bgmPlaying) {
+      bgmCtx.pause();
+    }
+  });
+
+  onUnload(() => {
+    if (bgmCtx) {
+      bgmCtx.destroy();
+      bgmCtx = null;
+    }
   });
 </script>
 
@@ -764,5 +905,99 @@
       color: #ffffff;
       font-weight: 600;
     }
+  }
+
+  /* 右下角辅助工具：调色盘 + 背景音乐 */
+  .vr-tools {
+    position: absolute;
+    right: 24rpx;
+    bottom: 40rpx;
+    z-index: 22;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+
+  .vr-tool-btn {
+    width: 76rpx;
+    height: 76rpx;
+    border-radius: 50%;
+    margin-top: 16rpx;
+    background: rgba(0, 0, 0, 0.55);
+    border: 1rpx solid rgba(255, 255, 255, 0.35);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    &.active {
+      background: rgba(255, 255, 255, 0.92);
+      border-color: #ffffff;
+
+      .vr-tool-icon {
+        color: #1a1a1a;
+      }
+    }
+  }
+
+  .vr-tool-icon {
+    font-size: 38rpx;
+    color: #ffffff;
+    line-height: 38rpx;
+  }
+
+  .vr-palette {
+    position: absolute;
+    right: 116rpx;
+    bottom: 40rpx;
+    z-index: 22;
+    width: 360rpx;
+    padding: 20rpx 22rpx;
+    border-radius: 20rpx;
+    background: rgba(0, 0, 0, 0.78);
+  }
+
+  .vr-palette-title {
+    font-size: 24rpx;
+    color: #ffffff;
+    margin-bottom: 16rpx;
+  }
+
+  .vr-palette-list {
+    display: flex;
+    flex-wrap: wrap;
+  }
+
+  .vr-palette-item {
+    width: 33.33%;
+    margin-bottom: 16rpx;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+
+    &.active .vr-palette-swatch {
+      box-shadow: 0 0 0 3rpx #ffffff;
+    }
+  }
+
+  .vr-palette-swatch {
+    width: 56rpx;
+    height: 56rpx;
+    border-radius: 50%;
+    margin-bottom: 8rpx;
+  }
+
+  .vr-palette-name {
+    font-size: 20rpx;
+    color: rgba(255, 255, 255, 0.85);
+  }
+
+  /* 选中色板后的整体色调叠加（不影响按钮点击） */
+  .vr-tint {
+    position: absolute;
+    inset: 0;
+    z-index: 15;
+    opacity: 0.22;
+    mix-blend-mode: multiply;
+    pointer-events: none;
   }
 </style>
