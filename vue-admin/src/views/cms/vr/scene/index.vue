@@ -53,7 +53,11 @@
         <template slot-scope="{ row }">
           <div v-if="row.materialName">材质：{{ row.materialName }}</div>
           <div v-if="row.spaceName">户型：{{ row.spaceName }}</div>
-          <span v-if="!row.materialName && !row.spaceName">-</span>
+          <div v-if="row.kujialeUrl">
+            <el-tag size="mini" type="warning" class="mr5">酷家乐3D</el-tag>
+            <el-link type="primary" :href="row.kujialeUrl" target="_blank" :underline="false">预览</el-link>
+          </div>
+          <span v-if="!row.materialName && !row.spaceName && !row.kujialeUrl">-</span>
         </template>
       </el-table-column>
       <el-table-column label="标签" min-width="200">
@@ -102,6 +106,16 @@
         </el-form-item>
         <el-form-item label="全景图">
           <oss-image-upload v-model="form.panoUrl" :limit="1"/>
+        </el-form-item>
+        <el-form-item label="酷家乐链接" prop="kujialeUrl">
+          <el-input
+            v-model="form.kujialeUrl"
+            type="textarea"
+            :rows="2"
+            maxlength="1000"
+            placeholder="https://yun.kujiale.com/design/3FO3E9VYDTGV/show"
+          />
+          <div class="text-gray">可选。填写酷家乐云设计分享链接后，小程序 VR 演示厅会显示「酷家乐3D」入口；仅支持 kujiale.com 域名，留空则不显示</div>
         </el-form-item>
         <el-form-item label="关联材质" v-if="form.mode === 1">
           <el-select v-model="form.materialId" clearable placeholder="请选择材质">
@@ -153,6 +167,30 @@
 <script>
 import { addVrScene, delVrScene, getVrScene, listVrScene, listVrMaterial, listVrSpace, updateVrScene } from '@/api/cms/vr'
 
+function validateKujialeUrl(rule, value, callback) {
+  const url = (value || '').trim()
+  if (!url) {
+    callback()
+    return
+  }
+  if (!/^https?:\/\/[^/\s]+/i.test(url)) {
+    callback(new Error('链接需以 http:// 或 https:// 开头'))
+    return
+  }
+  let host = ''
+  try {
+    host = new URL(url).hostname.toLowerCase()
+  } catch (e) {
+    callback(new Error('酷家乐链接格式不正确'))
+    return
+  }
+  if (host !== 'kujiale.com' && !host.endsWith('.kujiale.com')) {
+    callback(new Error('仅支持 kujiale.com 域名链接'))
+    return
+  }
+  callback()
+}
+
 export default {
   name: 'CmsVrScene',
   data() {
@@ -174,7 +212,8 @@ export default {
       },
       form: {},
       rules: {
-        mode: [{ required: true, message: '请选择模式', trigger: 'change' }]
+        mode: [{ required: true, message: '请选择模式', trigger: 'change' }],
+        kujialeUrl: [{ validator: validateKujialeUrl, trigger: 'blur' }]
       }
     }
   },
@@ -224,6 +263,7 @@ export default {
         spaceId: null,
         imageUrl: null,
         panoUrl: null,
+        kujialeUrl: null,
         styleTags: null,
         areaTags: null,
         colorTags: null,
