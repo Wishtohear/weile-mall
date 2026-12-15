@@ -40,12 +40,14 @@
             mode="aspectFill"
             @tap="onCanvasTap"
           />
-          <view v-else class="vr-canvas-empty">
-            <view class="vr-empty-badge">VR</view>
+          <view v-else class="vr-canvas-empty" @tap="onEmptyTap">
+            <view class="vr-empty-badge">{{ kujialeUrl ? '3D' : 'VR' }}</view>
             <view class="vr-empty-title">
-              {{ state.mode === 1 ? '花色选样' : '空间场景' }}
+              {{ kujialeUrl ? '酷家乐3D全景' : (state.mode === 1 ? '花色选样' : '空间场景') }}
             </view>
-            <view class="vr-empty-desc">场景素材整理中，敬请期待</view>
+            <view class="vr-empty-desc">
+              {{ kujialeUrl ? '点击进入酷家乐3D漫游' : '场景素材整理中，敬请期待' }}
+            </view>
           </view>
         </view>
 
@@ -151,6 +153,9 @@
         <view class="vr-right">
           <view class="vr-right-btn wl-tap" @tap="toggleMode">
             <text class="vr-right-text">{{ state.mode === 1 ? '空间场景' : '花色选样' }}</text>
+          </view>
+          <view class="vr-right-btn wl-tap" :class="{ active: !!kujialeUrl }" @tap="onKujiale">
+            <text class="vr-right-text">酷家乐</text>
           </view>
           <view class="vr-right-btn wl-tap" :class="{ active: canPano }" @tap="onPano">
             <text class="vr-right-text">VR全景</text>
@@ -282,6 +287,14 @@
   const canPano = computed(() => {
     const s = currentScene.value;
     return !!(s && (s.panoFullUrl || s.panoUrl));
+  });
+
+  // 当前场景的酷家乐 3D/全景链接（仅接受 http(s)，避免非法协议）
+  const kujialeUrl = computed(() => {
+    const s = currentScene.value;
+    if (!s) return '';
+    const u = String(s.kujialeUrl || '').trim();
+    return /^https?:\/\//i.test(u) ? u : '';
   });
 
   const currentLabel = computed(() => {
@@ -432,8 +445,32 @@
     uni.previewImage({ urls: [url], current: url, fail: () => sheep.$helper.toast('打开全景失败') });
   }
 
+  /**
+   * 打开当前场景的酷家乐 3D/全景链接。
+   * 小程序内由 sheep.$router 跳转 /pages/public/webview（微信内嵌网页需在公众平台
+   * 把 yun.kujiale.com 配置为业务域名），H5 直接跳转到外部链接。
+   */
+  function onKujiale() {
+    const url = kujialeUrl.value;
+    if (!url) {
+      sheep.$helper.toast('当前场景暂未配置酷家乐3D链接');
+      return;
+    }
+    if (bgmCtx && state.bgmPlaying) {
+      bgmCtx.pause();
+    }
+    sheep.$router.go(url);
+  }
+
   function goHome() {
     sheep.$router.go('/pages/index/index');
+  }
+
+  // 空画布点击：仅当配置了酷家乐链接时可进入 3D，否则不响应
+  function onEmptyTap() {
+    if (kujialeUrl.value) {
+      onKujiale();
+    }
   }
 
   /**
