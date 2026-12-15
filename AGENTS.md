@@ -15,7 +15,7 @@
 | ✅ 阻塞项修复（配置/分享/分销 url/响应形态） | ⛔ 小程序真机/开发者工具视觉验收 |
 | ✅ S1 存储抽象层 + 七牛对接 | ⛔ 管理端页面浏览器实操验收 |
 | ✅ 权限注解补齐 | |
-| ✅ **Flyway 自动迁移（V1–V24，幂等已验证）** | |
+| ✅ **Flyway 自动迁移（V1–V25，幂等已验证）** | |
 | ✅ **S2 后端全套（产品/视频/预约/会员/分销/首页聚合/VR）** | |
 | ✅ **S3 管理端全新页面（含 VR 场景/材质/户型/筛选 4 页）** | |
 | ✅ **S4 小程序换皮 + 5 tab** | |
@@ -30,6 +30,7 @@
 | ✅ **视频评论先审后发（V22、新评论默认待审、审核通过才展示并计数）** | |
 | ✅ **二级分销（V23、`rate2` 生效、一/二级佣金各自幂等、团队统计按层级拆分、管理端层级筛选）** | |
 | ✅ **视频评论加固（V24、嵌套回复、敏感词/长度/频率限制可配置）** | |
+| ✅ **视频下载频控与统计（V25、`cms_video_download_log`、单日上限可配、管理端下载记录页）** | |
 
 **下一步**：假外部验收（七牛 D14 凭证 + 小程序真机/开发者工具视觉验收 + 管理端页面浏览器实操）。
 
@@ -275,6 +276,7 @@ jdbc:mysql://192.168.31.7:3306/weile-mall?useUnicode=true&characterEncoding=utf8
 | `V22__cms_video_comment_audit_default.sql` | `cms_video_comment.audit_status` 默认值改为 0（评论先审后发） |
 | `V23__mkt_distribution_second_level.sql` | 默认佣金规则 `rate2` 由 0 改为 0.05（二级分销生效） |
 | `V24__video_comment_hardening.sql` | `cms_video_comment` 加回复目标两列 + `sys_config.mall.comment` 评论配置 |
+| `V25__video_download_limit.sql` | `cms_video_download_log` 表 + `sys_config.mall.videoDownload` + 下载记录菜单 |
 
 | `V12__feedback_remove_perm.sql` | 补 `ums:feedback:remove` 权限码（2531） |
 
@@ -364,6 +366,7 @@ spring:
 | V22 执行 | `cms_video_comment.audit_status` 默认值 1→0，耗时 0.055s |
 | V23 执行 | `mkt_commission_rule`（id=1）`rate2` 0→0.05，耗时 0.041s |
 | V24 执行 | `cms_video_comment` 加 `reply_to_comment_id`/`reply_to_member_id` 两列 + `sys_config.mall.comment`，耗时 0.215s |
+| V25 执行 | `cms_video_download_log` 表 + `sys_config.mall.videoDownload` + 菜单 2740/2741，耗时 0.099s |
 | 迁移后表数 | 66（65 业务表 + `flyway_schema_history`） |
 | `address` 行数 | 56923 |
 | `sys_menu` 行数 | 303 |
