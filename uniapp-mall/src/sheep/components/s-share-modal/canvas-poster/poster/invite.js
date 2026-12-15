@@ -120,9 +120,12 @@ const invite = (poster) => {
     size: width * 0.36,
   });
 
+  // 背景：优先使用管理端配置的海报背景图（sys_config.mall.poster.bg）；未配置时降级纯色
+  const bg = poster.bgImage ? sheep.$url.cdn(poster.bgImage) : '';
+
   return {
-    // 无背景图 -> useCanvas 使用 backgroundColor 纯色背景
-    background: '',
+    // 无背景图 -> useCanvas 使用 backgroundColor 纯色背景；有背景图但加载失败也会降级纯色
+    background: bg,
     backgroundColor: '#FDFAF3',
     width,
     height: Math.round(width * (info.avatar ? 1.55 : 1.3)),

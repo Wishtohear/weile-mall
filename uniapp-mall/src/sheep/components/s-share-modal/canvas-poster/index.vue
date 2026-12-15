@@ -68,6 +68,7 @@
     width: sheep.$platform.device.windowWidth * 0.9,
     height: 600,
     src: '',
+    bgImage: '',
   });
 
   const emits = defineEmits(['success', 'close']);
@@ -94,10 +95,24 @@
     });
   };
 
+  // 读取海报背景图配置（sys_config.mall.poster.bg）；缺失/异常时降级为空，不影响绘制
+  async function loadPosterBg() {
+    try {
+      const res = await sheep.$api.data.getSysConfig({ configKey: 'mall.poster' });
+      const { ok, data } = sheep.$helper.unwrap(res);
+      if (!ok || !data) return '';
+      const cfg = typeof data === 'string' ? JSON.parse(data) : data;
+      return cfg && typeof cfg === 'object' ? cfg.bg || '' : '';
+    } catch (e) {
+      return '';
+    }
+  }
+
   async function getPoster(params) {
     poster.src = '';
 
     poster.shareInfo = props.shareInfo;
+    poster.bgImage = await loadPosterBg();
     // #ifdef APP-PLUS
     poster.canvasId = 'canvasId-' + new Date().getTime();
     // #endif
