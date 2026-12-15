@@ -237,6 +237,7 @@ public class VrService {
             vo.setSpaceId(s.getSpaceId());
             vo.setImageUrl(s.getImageUrl());
             vo.setPanoUrl(s.getPanoUrl());
+            vo.setKujialeUrl(s.getKujialeUrl());
             vo.setImageKey(s.getImageKey());
             vo.setStyleTags(s.getStyleTags());
             vo.setAreaTags(s.getAreaTags());
@@ -288,6 +289,7 @@ public class VrService {
         if (scene.getMode() == null) {
             throw new BaseException("请选择 VR 模式");
         }
+        scene.setKujialeUrl(normalizeKujialeUrl(scene.getKujialeUrl()));
         scene.setCreateTime(LocalDateTime.now());
         scene.setCreateBy(SecurityUtils.getUserId());
         if (scene.getSort() == null) {
@@ -303,9 +305,45 @@ public class VrService {
         if (scene.getId() == null) {
             throw new BaseException("修改 VR 场景必须指定 id");
         }
+        scene.setKujialeUrl(normalizeKujialeUrl(scene.getKujialeUrl()));
         scene.setUpdateTime(LocalDateTime.now());
         scene.setUpdateBy(SecurityUtils.getUserId());
         return sceneMapper.updateById(scene);
+    }
+
+    /**
+     * 校验并规范化酷家乐链接：允许为空（转 null）；非空必须是 http(s) 且域名为
+     * kujiale.com 或其子域（如 yun.kujiale.com），长度不超过 1000。
+     */
+    private String normalizeKujialeUrl(String raw) {
+        if (raw == null) {
+            return null;
+        }
+        String url = raw.trim();
+        if (url.isEmpty()) {
+            return null;
+        }
+        if (url.length() > 1000) {
+            throw new BaseException("酷家乐链接过长，最多 1000 个字符");
+        }
+        String scheme;
+        String host;
+        try {
+            java.net.URI uri = new java.net.URI(url);
+            scheme = uri.getScheme();
+            host = uri.getHost();
+        } catch (Exception e) {
+            throw new BaseException("酷家乐链接格式不正确，请填写形如 https://yun.kujiale.com/design/xxx/show 的链接");
+        }
+        if (StringUtils.isBlank(scheme) || StringUtils.isBlank(host)
+                || !("http".equalsIgnoreCase(scheme) || "https".equalsIgnoreCase(scheme))) {
+            throw new BaseException("酷家乐链接格式不正确，仅支持 http(s) 链接");
+        }
+        String lowerHost = host.toLowerCase();
+        if (!"kujiale.com".equals(lowerHost) && !lowerHost.endsWith(".kujiale.com")) {
+            throw new BaseException("酷家乐链接域名不正确，仅支持 kujiale.com 域名");
+        }
+        return url;
     }
 
     public int deleteScene(Long id) {

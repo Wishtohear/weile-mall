@@ -48,6 +48,9 @@ public class VrScene extends BaseAudit {
     /** 全景图（存key，可选） */
     private String panoUrl;
 
+    /** 酷家乐 3D/全景链接（kujiale.com 域名，可选） */
+    private String kujialeUrl;
+
     /** 对象存储原始key */
     private String imageKey;
 
