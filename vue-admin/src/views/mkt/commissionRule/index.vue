@@ -85,7 +85,7 @@
         </el-form-item>
         <el-form-item label="二级佣金比例" prop="rate2">
           <el-input-number v-model="form.rate2" :min="0" :max="1" :step="0.01" :precision="4" controls-position="right"/>
-          <span class="ml10 text-gray">首期不做二级，留 0 即可</span>
+          <span class="ml10 text-gray">0.05 = 5%，留 0 则不计二级佣金</span>
         </el-form-item>
         <el-form-item label="计算基数" prop="calcBase">
           <el-radio-group v-model="form.calcBase">
@@ -175,7 +175,7 @@ export default {
         name: null,
         level: 0,
         rate1: 0.1,
-        rate2: 0,
+        rate2: 0.05,
         calcBase: 1,
         settleDays: 15,
         enableStatus: 1

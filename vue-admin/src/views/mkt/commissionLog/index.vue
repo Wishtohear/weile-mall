@@ -13,6 +13,12 @@
       <el-form-item label="分销商ID" prop="distributorId">
         <el-input v-model="queryParams.distributorId" placeholder="分销商ID" clearable size="small"/>
       </el-form-item>
+      <el-form-item label="层级">
+        <el-select v-model="queryParams.level" clearable size="small" placeholder="全部">
+          <el-option :value="1" label="一级"/>
+          <el-option :value="2" label="二级"/>
+        </el-select>
+      </el-form-item>
       <el-form-item label="状态">
         <el-select v-model="queryParams.status" clearable size="small" placeholder="全部">
           <el-option v-for="it in statusOptions" :key="it.value" :value="it.value" :label="it.label"/>
@@ -47,7 +53,11 @@
           <span class="text-danger">{{ money(row.amount) }}</span>
         </template>
       </el-table-column>
-      <el-table-column label="层级" prop="level" width="80" align="center"/>
+      <el-table-column label="层级" width="90" align="center">
+        <template slot-scope="{ row }">
+          <el-tag :type="row.level === 2 ? 'warning' : 'success'" size="small">{{ levelText(row.level) }}</el-tag>
+        </template>
+      </el-table-column>
       <el-table-column label="状态" width="100" align="center">
         <template slot-scope="{ row }">
           <el-tag :type="statusTagType(row.status)" size="small">{{ statusText(row.status) }}</el-tag>
@@ -93,6 +103,7 @@ export default {
         pageSize: 10,
         orderNo: null,
         distributorId: null,
+        level: null,
         status: null
       }
     }
@@ -126,6 +137,9 @@ export default {
     statusText(status) {
       const map = { 0: '待结算', 1: '可结算', 2: '已结算', 3: '已失效' }
       return map[status] || '未知'
+    },
+    levelText(level) {
+      return level === 2 ? '二级' : level === 1 ? '一级' : '未知'
     },
     statusTagType(status) {
       const map = { 0: 'warning', 1: 'primary', 2: 'success', 3: 'info' }
