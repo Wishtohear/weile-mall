@@ -46,6 +46,9 @@ public class MemberAccountService {
             PageHelper.startPage(page.getPageNumber() + 1, page.getPageSize());
         }
         QueryWrapper<MemberAccount> qw = new QueryWrapper<>();
+        if (query.getMemberId() != null) {
+            qw.eq("member_id", query.getMemberId());
+        }
         BigDecimal integralBalance = query.getIntegralBalance();
         if (integralBalance != null) {
             qw.eq("integral_balance", integralBalance);

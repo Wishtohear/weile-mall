@@ -8,6 +8,16 @@
       class="mb20"
     />
 
+    <el-form :model="queryParams" ref="queryForm" :inline="true" v-show="showSearch" label-width="80px" size="medium" class="ry_form">
+      <el-form-item label="会员ID" prop="memberId">
+        <el-input v-model="queryParams.memberId" placeholder="按会员ID精确查询" clearable size="small" @keyup.enter.native="handleQuery"/>
+      </el-form-item>
+      <el-form-item class="flex_one tr">
+        <el-button type="primary" icon="el-icon-search" size="mini" @click="handleQuery">搜索</el-button>
+        <el-button icon="el-icon-refresh" size="mini" @click="resetQuery">重置</el-button>
+      </el-form-item>
+    </el-form>
+
     <el-table v-loading="loading" :data="list" border empty-text="暂无会员账户数据">
       <el-table-column label="会员ID" prop="memberId" width="140" align="center"/>
       <el-table-column label="可用点数" width="120" align="right">
@@ -91,11 +101,13 @@ export default {
   data() {
     return {
       loading: true,
+      showSearch: true,
       total: 0,
       list: [],
       queryParams: {
         pageNum: 1,
         pageSize: 10,
+        memberId: null,
       },
       open: false,
       saving: false,
@@ -110,8 +122,10 @@ export default {
   methods: {
     getList() {
       this.loading = true
-      const { pageNum, pageSize } = this.queryParams
-      listMemberAccount({}, { page: pageNum - 1, size: pageSize }).then(res => {
+      const { pageNum, pageSize, memberId } = this.queryParams
+      // 空串不参与精确匹配
+      const query = memberId === '' || memberId === null || memberId === undefined ? {} : { memberId }
+      listMemberAccount(query, { page: pageNum - 1, size: pageSize }).then(res => {
         this.list = (res && res.content) || []
         this.total = (res && res.totalElements) || 0
         this.loading = false
@@ -119,6 +133,15 @@ export default {
         this.loading = false
         this.$modal.msgError('会员账户列表加载失败')
       })
+    },
+    handleQuery() {
+      this.queryParams.pageNum = 1
+      this.getList()
+    },
+    resetQuery() {
+      this.resetForm('queryForm')
+      this.queryParams.memberId = null
+      this.handleQuery()
     },
     handleEdit(row) {
       getMemberAccount(row.memberId).then(res => {

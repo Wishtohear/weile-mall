@@ -11,6 +11,9 @@ import lombok.Data;
  */
 @Data
 public class MemberAccountQuery {
+    /** 会员ID 精确匹配 */
+    private Long memberId;
+
     /** 积分余额 精确匹配 */
     private BigDecimal integralBalance;
 
