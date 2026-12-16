@@ -516,7 +516,7 @@ spring:
 | 3 | 改了 `pages.json` 的 tabBar 就以为导航变了 | 真正生效的是 `app store` 里的 `template.basic.tabbar` |
 | 4 | 新增 tab 页放进了分包 | `switchTab` 只能跳**主包** tab 页 |
 | 5 | 改了分类页就以为能显示 | 后端返回扁平列表，页面期望树 → 需加 `/no-auth/category/tree` |
-| 6 | 以为商品详情有参数 | `ProductDetailVO` 只有 `product/skus/brand`，`params` 需新增 |
+| 6 | 以为商品详情有参数 | `ProductDetailVO` 原本只有 `product/skus/brand` → **已补齐** `params` / `service` / `videoUrlFull` / `videoCoverFull`（见 `ProductDetailVO.java`） |
 | 7 | 以为 `s-goods-card` 会按 `goodsIds` 取商品 | 它内部调 `goods.list`，`goodsIds` 被忽略 |
 | 8 | 在管理端新增页面但没插 `sys_menu` | 页面存在但菜单不显示 |
 | 9 | 在小程序里 `import sLayout from ...` | easycom 自动引入，import 会报错或重复 |
@@ -557,6 +557,14 @@ spring:
 | 排期与验收 | [10-实施路线与验收标准](docs/10-实施路线与验收标准.md) |
 | 什么不做、有什么风险 | [11-范围排除与风险登记](docs/11-范围排除与风险登记.md) |
 | **动工前必读：已订正的错误 + 漏点** | [12-二次核对发现记录](docs/12-二次核对发现记录.md) |
+| 接手项目先看架构与模块划分 | [14-架构与模块说明](docs/14-架构与模块说明.md) |
+| 判断某功能能不能复用、代码在哪 | [15-功能清单与复用性评估](docs/15-功能清单与复用性评估.md) |
+| 只想看一页速览 | [16-仓库概览](docs/16-仓库概览.md) |
+| 逐屏复核参考截图到底有什么 | [17-小程序参考功能清单（截图逐屏复核）](docs/17-小程序参考功能清单（截图逐屏复核）.md) |
+| 某屏该复用还是改造、三端要配什么 | [18-小程序改造方案（样式·功能·三端配套）](docs/18-小程序改造方案（样式·功能·三端配套）.md) |
+| 产品介绍的字段/接口/无支付边界 | [19-产品介绍模块设计说明](docs/19-产品介绍模块设计说明.md) |
+| 视频案例与七牛存储、成本与限制 | [20-视频案例与七牛云对象存储调研](docs/20-视频案例与七牛云对象存储调研.md) |
+| 确认 AI/SaaS 不做的边界证据 | [21-范围边界说明](docs/21-范围边界说明.md) |
 
 ---
 
@@ -567,3 +575,94 @@ spring:
 3. **不要扩大范围**。只做被要求的事，顺手发现的 bug 记录到文档，不顺手改。
 4. **遇到阻塞立即上报**。不要反复重试同一个失败动作。
 5. **改代码前先读代码**。特别是 `app.js` 的 `init()`、`s-layout`、`H5OrderService` 这些核心文件。
+
+---
+
+## 15. 常用命令速查（以仓库实际脚本为准）
+
+> 以下命令均取自工程文件（`pom.xml` / `package.json` / `vue.config.js`），**本轮未实际执行构建**；
+> 首次执行请以终端输出为准，失败优先按 §6.7「已踩的坑」排查。
+
+### 15.1 后端 `java-backend`
+
+```bash
+cd java-backend
+
+# 1) 准备本地配置（application-dev.yml 被 .gitignore 排除，必须手工复制）
+cp ruoyi-admin/src/main/resources/application-dev.yml.example \
+   ruoyi-admin/src/main/resources/application-dev.yml
+
+# 2) 打包（finalName = ruoyi-admin，产物 target/ruoyi-admin.jar）
+mvn clean package -DskipTests
+
+# 3) 启动（默认 profile 已是 dev）
+java -jar ruoyi-admin/target/ruoyi-admin.jar --spring.profiles.active=dev
+
+# 4) 跑测试（存储抽象测试在 ruoyi-admin 模块下）
+mvn -pl ruoyi-admin -am test
+```
+
+- 数据库**不需要手工导入**：启动时 Flyway 自动执行 `ruoyi-admin/src/main/resources/db/migration/V1–V30`。
+- 新增表/改表：新建 `V{n}__{描述}.sql`，**不要**改已执行脚本、**不要**改 `sql/数据和结构.sql`。
+- 默认端口 `8080`，`context-path: /`。
+
+### 15.2 管理端 `vue-admin`
+
+```bash
+cd vue-admin
+npm install --registry=https://registry.npmmirror.com
+
+npm run dev          # 开发，端口 8099
+npm run lint         # eslint --ext .js,.vue src
+
+# 生产构建（Node 17+ 必须加 legacy provider）
+NODE_OPTIONS=--openssl-legacy-provider npm run build:prod
+```
+
+> ⚠️ `.env.development` 的 `VUE_APP_BASE_API` 当前是绝对地址 `https://mall.ichengle.top/api`，
+> 所以 `vue.config.js` 里的 `proxy → localhost:8080` 不生效；要连本地后端改成 `/dev-api`。
+
+### 15.3 小程序 `uniapp-mall`
+
+```bash
+cd uniapp-mall
+npm install --registry=https://registry.npmmirror.com
+
+npm run dev:mp-weixin   # 产物 dist/dev/mp-weixin，用微信开发者工具打开
+npm run dev:h5          # H5 调试
+npm run build:mp-weixin # 产物 dist/build/mp-weixin
+npm run prettier        # 代码格式化
+```
+
+> 接口地址在 `uniapp-mall/.env`：dev/prod **当前都指向** `https://mall.ichengle.top/api/`；
+> 要连本地后端把 `SHOPRO_DEV_BASE_URL` 改成 `http://localhost:8080`（注意末尾斜杠与 api 前缀）。
+
+### 15.4 快速自检
+
+| 想确认什么 | 命令 / 位置 |
+|---|---|
+| 改动了哪些文件 | `git status --short`（提交前必须只看本次路径） |
+| 后端有没有权限码缺口 | 对比 Controller 的 `@PreAuthorize` 与 `sys_menu.perms`（§6.3 给了 SQL） |
+| 小程序 tab 改没改对 | 看 `uniapp-mall/src/sheep/store/app.js` 的 `template.basic.tabbar.list`，不是 `pages.json` |
+| 新页面菜单不显示 | 查 `sys_menu`（`component` 路径 + `perms` + `sys_role_menu`） |
+
+---
+
+## 16. 模块边界速查（源码视角）
+
+| 层 | 属于 | 不属于（不要写在这里） |
+|---|---|---|
+| 管理端接口 | `ruoyi-mall/.../manager/{pms,oms,ums,act,aws,cms,mkt,statistics}` | 小程序专用逻辑 |
+| 小程序接口 | `ruoyi-mall/.../h5`（`/h5/**`、`/no-auth/**` 混写在同一 Controller 内时用方法级路径区分） | 管理端权限注解（`/h5` 走拦截器，`@PreAuthorize` 无效） |
+| 通用能力 | `ruoyi-common`（存储抽象、工具、`BaseAudit`） | 业务表/业务规则 |
+| 系统域 | `ruoyi-system` + `ruoyi-admin` 的 `system/monitor` Controller | 商城业务 |
+| 定时任务 | `ruoyi-mall/.../job`（`@Scheduled`） | 若依 `sys_job` 管理的任务（两套并存，新增业务任务放 `job` 包） |
+| 建表脚本 | `ruoyi-admin/src/main/resources/db/migration/V*.sql` | `sql/数据和结构.sql`（只读基线） |
+| 管理端页面 | `vue-admin/src/views/{域}` + `src/api/{域}` | `views/system`（若依原生，非必要不改） |
+| 小程序页面 | `uniapp-mall/src/pages/{域}` + `src/sheep/api/{域}.js` | `sheep/ui`（基础组件，改动影响全站） |
+
+**三个「单一真源」**（改动前务必确认改的是这里）：
+
+1. 底部导航 → `uniapp-mall/src/sheep/store/app.js` 的 `template.basic.tabbar.list`；
+2. 管理端菜单 → 数据库 `sys_menu`（不是前端路由文件）；
+3. 业务配置（首页/评论/下载/VR/海报/服务保障） → 数据库 `sys_config`（不是前端常量）。
