@@ -441,7 +441,8 @@
   }
 
   .side-menu {
-    width: 176rpx;
+    /* 按参考 S08 量取：品类别宽约 41CSS px + 左右各约 14CSS px，合计约 69CSS px ≈ 120rpx */
+    width: 120rpx;
     flex-shrink: 0;
     background-color: #fafafa;
     height: 100%;

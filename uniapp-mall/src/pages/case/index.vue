@@ -6,15 +6,8 @@
     :onShareAppMessage="shareInfo"
   >
     <view class="case-page">
-      <!-- 顶部系列 tab 横滑 -->
+      <!-- 顶部系列 tab 横滑（参考 S13/S14 只有系列，不含「全部」，默认选中第一个系列） -->
       <scroll-view class="case-tabs" scroll-x :show-scrollbar="false">
-        <view
-          class="case-tab"
-          :class="{ active: state.activeCategory === null }"
-          @tap="onCategory(null)"
-        >
-          全部
-        </view>
         <view
           v-for="it in state.categories"
           :key="it.id"
@@ -159,6 +152,11 @@
       const { ok, data } = sheep.$helper.unwrap(res);
       if (ok && Array.isArray(data)) {
         state.categories = data;
+        // 已无「全部」tab：默认选中第一个系列；刷新后原选中项不存在时回落到第一个
+        const exists = data.some((it) => it.id === state.activeCategory);
+        if (!exists) {
+          state.activeCategory = data.length ? data[0].id : null;
+        }
       }
     } catch (e) {
       // 系列加载失败不阻塞列表

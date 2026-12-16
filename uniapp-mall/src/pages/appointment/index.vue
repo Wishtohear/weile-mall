@@ -117,7 +117,8 @@
     try {
       const res = await sheep.$api.data.getSysConfig({ configKey: promoKey });
       const { ok, data } = sheep.$helper.unwrap(res);
-      if (ok && data) state.promoImage = data;
+      // 配置值可能是完整 URL 或对象存储 key，统一走 cdn 解析（http 原样返回）
+      if (ok && data) state.promoImage = sheep.$url.cdn(String(data));
     } catch (e) {
       // 忽略
     }
