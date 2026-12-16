@@ -335,6 +335,11 @@
 
   async function onLike() {
     if (!state.video) return;
+    // 未登录时请求拦截器会直接 reject，继续走 catch 会误报「点赞失败」，这里先引导登录
+    if (!sheep.$store('user').isLogin) {
+      showAuthModal('wechatMiniLogin');
+      return;
+    }
     try {
       const res = await sheep.$api.video.interaction(state.id, 1);
       const { ok, data, msg } = sheep.$helper.unwrap(res);
@@ -354,6 +359,11 @@
 
   async function onCollect() {
     if (!state.video) return;
+    // 未登录先引导登录，避免请求被拦截后误报「收藏失败」
+    if (!sheep.$store('user').isLogin) {
+      showAuthModal('wechatMiniLogin');
+      return;
+    }
     // 收藏视频：needVip=1 且未收藏时，先校验是否为会员，非会员给权益提示
     if (state.video.needVip === 1 && !state.video.collected) {
       const isMember = await checkMemberIdentity();
