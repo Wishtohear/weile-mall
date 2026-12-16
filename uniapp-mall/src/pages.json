@@ -102,7 +102,9 @@
       "path": "pages/vr/index",
       "style": {
         "navigationBarTitleText": "VR演示厅",
-        "navigationStyle": "custom"
+        "navigationStyle": "custom",
+        "pageOrientation": "landscape",
+        "disableScroll": true
       },
       "meta": {
         "auth": false,

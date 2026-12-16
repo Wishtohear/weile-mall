@@ -1,12 +1,12 @@
 <template>
   <s-layout
     title="VR演示厅"
-    navbar="normal"
+    navbar=""
     :showHeaderButton="false"
     :bgStyle="{ color: '#0E0E0E' }"
     tabbar=""
   >
-    <view class="vr-page">
+    <view class="vr-page" :class="isLandscape ? 'is-landscape' : 'is-portrait'">
       <!-- 加载态 -->
       <view v-if="state.loading" class="vr-loading">
         <image
@@ -31,13 +31,13 @@
       </view>
 
       <block v-else>
-        <!-- 主画布 -->
-        <view class="vr-canvas">
+        <!-- 主画布：参考 S02–S06 为整屏沉浸（黑底 contain，两侧留黑边放浮层） -->
+        <view class="vr-canvas" @touchstart="onTouchStart" @touchend="onTouchEnd">
           <image
             v-if="mainImage"
             class="vr-canvas-img"
             :src="mainImage"
-            mode="aspectFill"
+            mode="aspectFit"
             @tap="onCanvasTap"
           />
           <view v-else class="vr-canvas-empty" @tap="onEmptyTap">
@@ -51,117 +51,135 @@
           </view>
         </view>
 
-        <!-- 当前选中材质 / 户型标签（左上角） -->
-        <view class="vr-current" v-if="currentLabel">
-          <view class="vr-current-thumb">
-            <image
-              v-if="currentThumb"
-              class="vr-current-img"
-              :src="currentThumb"
-              mode="aspectFill"
-            />
+        <!-- 模式切换：参考截图未体现入口，为保留原有双模式能力保留（见提交说明） -->
+        <view class="vr-mode">
+          <view class="vr-mode-item" :class="{ active: state.mode === 1 }" @tap="switchMode(1)">
+            花色选样
           </view>
-          <view class="vr-current-tag">{{ currentLabel }}</view>
+          <view class="vr-mode-item" :class="{ active: state.mode === 2 }" @tap="switchMode(2)">
+            空间场景
+          </view>
         </view>
 
-        <!-- 左侧竖排：花色模式为材质分组缩略图，空间模式为户型缩略图 -->
+        <!-- 左侧竖排：花色模式为材质缩略图，空间模式为户型缩略图 -->
         <view class="vr-left">
-          <template v-if="state.mode === 1">
-            <view
-              v-for="it in state.materials"
-              :key="it.id"
-              class="vr-thumb wl-tap"
-              :class="{ active: state.materialId === it.id }"
-              @tap="onMaterialTap(it)"
-            >
-              <image
-                v-if="it.thumbFull || it.thumb"
-                class="vr-thumb-img"
-                :src="it.thumbFull || it.thumb"
-                mode="aspectFill"
-              />
-              <view v-else class="vr-thumb-text">{{ (it.name || '材').slice(0, 1) }}</view>
-              <view class="vr-thumb-badge">{{ it.groupName || (it.groupId === 2 ? '哑光' : '高光') }}</view>
-            </view>
-          </template>
-          <template v-else>
-            <view
-              v-for="it in state.spaces"
-              :key="it.id"
-              class="vr-space wl-tap"
-              :class="{ active: state.spaceId === it.id }"
-              @tap="onSpaceTap(it)"
-            >
-              <image
-                v-if="it.thumbFull || it.thumb"
-                class="vr-space-img"
-                :src="it.thumbFull || it.thumb"
-                mode="aspectFill"
-              />
-              <view v-else class="vr-space-thumb-text">{{ (it.name || '空').slice(0, 1) }}</view>
-              <view class="vr-space-name">{{ it.area || it.name }}</view>
-            </view>
-          </template>
+          <scroll-view v-if="!state.leftCollapsed" class="vr-left-scroll" scroll-y :show-scrollbar="false">
+            <template v-if="state.mode === 1">
+              <view
+                v-for="it in state.materials"
+                :key="it.id"
+                class="vr-thumb wl-tap"
+                :class="{ active: state.materialId === it.id }"
+                @tap="onMaterialTap(it)"
+              >
+                <image
+                  v-if="it.thumbFull || it.thumb"
+                  class="vr-thumb-img"
+                  :src="it.thumbFull || it.thumb"
+                  mode="aspectFill"
+                />
+                <view v-else class="vr-thumb-text">{{ (it.name || '材').slice(0, 1) }}</view>
+                <view class="vr-thumb-badge">{{ groupShortName(it) }}</view>
+                <view class="vr-thumb-label">{{ it.groupName || '材质' }}</view>
+              </view>
+            </template>
+            <template v-else>
+              <view
+                v-for="it in state.spaces"
+                :key="it.id"
+                class="vr-space wl-tap"
+                :class="{ active: state.spaceId === it.id }"
+                @tap="onSpaceTap(it)"
+              >
+                <image
+                  v-if="it.thumbFull || it.thumb"
+                  class="vr-space-img"
+                  :src="it.thumbFull || it.thumb"
+                  mode="aspectFill"
+                />
+                <view v-else class="vr-space-thumb-text"></view>
+                <view class="vr-space-name">{{ it.area || it.name }}</view>
+              </view>
+            </template>
+          </scroll-view>
+          <view class="vr-left-toggle wl-tap" @tap="state.leftCollapsed = !state.leftCollapsed">
+            {{ state.leftCollapsed ? '››' : '‹‹' }}
+          </view>
         </view>
 
-        <!-- 左下角计数 + 左右翻页 -->
-        <view class="vr-counter">
-          <view class="vr-arrow wl-tap" @tap="prevScene">‹</view>
-          <view class="vr-counter-text">{{ state.currentIndex + 1 }}/{{ state.scenes.length || 0 }}</view>
-          <view class="vr-arrow wl-tap" @tap="nextScene">›</view>
-        </view>
+        <!-- 左下角计数 -->
+        <view class="vr-counter">{{ state.currentIndex + 1 }}/{{ state.scenes.length || 0 }}</view>
 
-        <!-- 底部筛选：一级维度 + 二级取值 -->
+        <!-- 底部筛选：一级维度 + 二级（花色模式为材质系列色卡，其余为取值） -->
         <view class="vr-bottom">
-          <scroll-view class="vr-dim-row" scroll-x :show-scrollbar="false">
-            <view
-              v-for="(dim, idx) in state.filters"
-              :key="dim.code"
-              class="vr-dim"
-              :class="{ active: state.activeDim === idx }"
-              @tap="state.activeDim = idx"
+          <view v-if="!state.bottomCollapsed" class="vr-bottom-body">
+            <scroll-view class="vr-dim-row" scroll-x :show-scrollbar="false">
+              <view
+                v-for="(dim, idx) in state.filters"
+                :key="dim.code"
+                class="vr-dim"
+                :class="{ active: state.activeDim === idx }"
+                @tap="state.activeDim = idx"
+              >
+                {{ dim.name }}
+              </view>
+            </scroll-view>
+
+            <!-- 花色模式第二行：材质系列色卡（参考 S02/S03「慕影/片材/水漆纸…」） -->
+            <scroll-view v-if="showSeriesRow" class="vr-series-row" scroll-x :show-scrollbar="false">
+              <view
+                v-for="s in seriesList"
+                :key="s.name"
+                class="vr-series wl-tap"
+                :class="{ active: activeSeriesName === s.name }"
+                @tap="onSeriesTap(s)"
+              >
+                <image v-if="s.thumb" class="vr-series-img" :src="s.thumb" mode="aspectFill" />
+                <view v-else class="vr-series-text">{{ (s.name || '系').slice(0, 1) }}</view>
+                <view class="vr-series-name">{{ s.name }}</view>
+              </view>
+            </scroll-view>
+
+            <scroll-view
+              v-else-if="activeDimOptions.length"
+              class="vr-option-row"
+              scroll-x
+              :show-scrollbar="false"
             >
-              {{ dim.name }}
-            </view>
-          </scroll-view>
-          <scroll-view
-            v-if="activeDimOptions.length"
-            class="vr-option-row"
-            scroll-x
-            :show-scrollbar="false"
-          >
-            <view
-              class="vr-option"
-              :class="{ active: !state.activeOption }"
-              @tap="onOptionTap(null)"
-            >
-              全部
-            </view>
-            <view
-              v-for="opt in activeDimOptions"
-              :key="opt.value"
-              class="vr-option"
-              :class="{ active: state.activeOption === opt.value }"
-              @tap="onOptionTap(opt)"
-            >
-              {{ opt.label || opt.value }}
-            </view>
-          </scroll-view>
+              <view class="vr-option" :class="{ active: !state.activeOption }" @tap="onOptionTap(null)">
+                全部
+              </view>
+              <view
+                v-for="opt in activeDimOptions"
+                :key="opt.value"
+                class="vr-option"
+                :class="{ active: state.activeOption === opt.value }"
+                @tap="onOptionTap(opt)"
+              >
+                {{ opt.label || opt.value }}
+              </view>
+            </scroll-view>
+          </view>
+
+          <view class="vr-bottom-toggle wl-tap" @tap="state.bottomCollapsed = !state.bottomCollapsed">
+            {{ state.bottomCollapsed ? '∧' : '∨' }}
+          </view>
         </view>
 
-        <!-- 右侧竖排按钮 -->
+        <!-- 右侧竖排：参考 S02/S04 为「Ai设计 / VR全景 / 返回首页」，
+             Ai设计按 R8 不做，替换为「设计上门」跳预约页（docs/18 §4.5 #3） -->
         <view class="vr-right">
-          <view class="vr-right-btn wl-tap" @tap="toggleMode">
-            <text class="vr-right-text">{{ state.mode === 1 ? '空间场景' : '花色选样' }}</text>
+          <template v-if="!state.rightCollapsed">
+            <view class="vr-right-text-btn wl-tap" @tap="goAppointment">设计上门</view>
+            <view class="vr-right-text-btn active wl-tap" @tap="onPano">VR全景</view>
+            <view v-if="kujialeUrl" class="vr-right-text-btn wl-tap" @tap="onKujiale">酷家乐</view>
+          </template>
+          <view class="vr-right-toggle wl-tap" @tap="state.rightCollapsed = !state.rightCollapsed">
+            {{ state.rightCollapsed ? '«' : '»' }}
           </view>
-          <view class="vr-right-btn wl-tap" :class="{ active: !!kujialeUrl }" @tap="onKujiale">
-            <text class="vr-right-text">酷家乐</text>
-          </view>
-          <view class="vr-right-btn wl-tap" :class="{ active: canPano }" @tap="onPano">
-            <text class="vr-right-text">VR全景</text>
-          </view>
-          <view class="vr-right-btn vr-back wl-tap" @tap="goHome">
-            <text class="vr-right-text">返回首页</text>
+          <view class="vr-back wl-tap" @tap="goHome">
+            <text class="vr-back-text">返回</text>
+            <text class="vr-back-text">首页</text>
           </view>
         </view>
 
@@ -196,11 +214,7 @@
         </view>
 
         <!-- 选中色板后的整体色调叠加 -->
-        <view
-          v-if="state.paletteColor"
-          class="vr-tint"
-          :style="{ background: state.paletteColor }"
-        ></view>
+        <view v-if="state.paletteColor" class="vr-tint" :style="{ background: state.paletteColor }"></view>
       </block>
     </view>
   </s-layout>
@@ -211,10 +225,11 @@
    * VR 演示厅（S2 任务 2.6 / S5 任务 5.11）
    *
    * 技术方案：docs/11 D1 决策 —— 首期落「图片切换」方案（预渲染合成图），不引入 3D 引擎。
+   * 视觉依据：docs/17 S02–S07 截图 + docs/18 §4.5（横屏全屏沉浸、无导航栏、右侧按钮语义对齐）。
    *
    * 两类模式：
-   *   - 模式 A 花色模式（mode=1）：左侧材质色卡缩略图，主画布展示当前材质/场景图，底部维度筛选 + 材质名称色卡行
-   *   - 模式 B 空间场景（mode=2）：左侧户型缩略图，主画布展示场景效果图，底部风格/面积筛选
+   *   - 模式 A 花色模式（mode=1）：左侧材质缩略图，底部维度名 + 材质系列色卡
+   *   - 模式 B 空间场景（mode=2）：左侧户型缩略图，底部维度名 + 维度取值
    *
    * 接口（免登录）：
    *   - GET  /no-auth/vr/filter?mode=
@@ -222,10 +237,10 @@
    *   - GET  /no-auth/vr/space/list
    *   - POST /no-auth/vr/scene/page
    *
-   * 按 R8：不实现「Ai 设计」入口；右侧保留 模式切换 / VR全景 / 返回首页。
+   * 按 R8：不实现「Ai 设计」入口，右侧改为「设计上门」跳预约页。
    */
-  import { computed, reactive } from 'vue';
-  import { onLoad, onShow, onHide, onUnload } from '@dcloudio/uni-app';
+  import { computed, reactive, ref } from 'vue';
+  import { onLoad, onShow, onHide, onUnload, onResize } from '@dcloudio/uni-app';
   import sheep from '@/sheep';
 
   uni.hideTabBar({ fail: () => {} });
@@ -243,6 +258,10 @@
     currentIndex: 0,
     materialId: null,
     spaceId: null,
+    // 浮层收起态（参考 S02/S04 的 « » 收起与底部 ∨）
+    leftCollapsed: false,
+    rightCollapsed: false,
+    bottomCollapsed: false,
     // 右下角工具：调色盘 + 背景音乐（配置来自 sys_config.mall.vr）
     palette: [],
     paletteOpen: false,
@@ -253,7 +272,11 @@
     bgmReady: false,
   });
 
+  // 横屏（参考截图形态）/ 竖屏（设备未旋转时的兼容布局）双套尺寸
+  const isLandscape = ref(false);
+
   let bgmCtx = null;
+  let touchStartX = 0;
 
   // 维度编码 -> 场景查询参数
   const dimParamMap = {
@@ -264,6 +287,30 @@
     soft: 'soft',
     position: 'position',
     area: 'areaRange',
+  };
+
+  /**
+   * 维度命名兜底（docs/18 §4.5 #5）：
+   * 配置数据仍是 V15 预置名时按参考截图改名「配色彩 → 搭配色」；
+   * 运营已自定义名称时不覆盖。
+   */
+  const dimNameAlias = [{ code: 'color', from: '配色彩', to: '搭配色' }];
+
+  // 配置数据为空时的默认维度（参考 S02/S04）
+  const defaultFilters = {
+    1: [
+      { code: 'pattern', name: '花色', options: [] },
+      { code: 'spaceStyle', name: '空间场景风格', options: [] },
+      { code: 'style', name: '风格', options: [] },
+      { code: 'color', name: '搭配色', options: [] },
+      { code: 'door', name: '挑门型', options: [] },
+      { code: 'soft', name: '搭软装', options: [] },
+      { code: 'position', name: '部位', options: [] },
+    ],
+    2: [
+      { code: 'style', name: '风格', options: [] },
+      { code: 'area', name: '面积', options: [] },
+    ],
   };
 
   const activeDim = computed(() => state.filters[state.activeDim] || null);
@@ -284,11 +331,6 @@
     return '';
   });
 
-  const canPano = computed(() => {
-    const s = currentScene.value;
-    return !!(s && (s.panoFullUrl || s.panoUrl));
-  });
-
   // 当前场景的酷家乐 3D/全景链接（仅接受 http(s)，避免非法协议）
   const kujialeUrl = computed(() => {
     const s = currentScene.value;
@@ -297,29 +339,64 @@
     return /^https?:\/\//i.test(u) ? u : '';
   });
 
-  const currentLabel = computed(() => {
-    if (state.mode === 1) {
-      const m = state.materials.find((it) => it.id === state.materialId);
-      if (m) return m.name || m.code || '材质';
-      const s = currentScene.value;
-      return s && s.materialName ? s.materialName : '';
-    }
-    const sp = state.spaces.find((it) => it.id === state.spaceId);
-    if (sp) return sp.name || sp.area || '空间';
-    const s = currentScene.value;
-    return s && s.spaceName ? s.spaceName : '';
+  /**
+   * 材质系列（参考 S02 第二行「慕影/片材/水漆纸/釉砥纯色/意式半透/液态金」）。
+   * 数据源复用 `cms_vr_material.name`（实体注释即为系列名），无新增后端字段。
+   */
+  const seriesList = computed(() => {
+    const seen = new Map();
+    state.materials.forEach((m) => {
+      const name = String(m.name || '').trim();
+      if (!name || seen.has(name)) return;
+      seen.set(name, {
+        name,
+        thumb: m.thumbFull || m.thumb || '',
+        materialId: m.id,
+      });
+    });
+    return Array.from(seen.values());
   });
 
-  const currentThumb = computed(() => {
-    if (state.mode === 1) {
-      const m = state.materials.find((it) => it.id === state.materialId);
-      if (m) return m.thumbFull || m.thumb || m.textureFull || '';
-    } else {
-      const sp = state.spaces.find((it) => it.id === state.spaceId);
-      if (sp) return sp.thumbFull || sp.thumb || '';
-    }
-    return '';
+  // 花色模式下当前维度的第二行显示材质系列色卡，其余维度显示取值
+  const showSeriesRow = computed(
+    () =>
+      state.mode === 1 &&
+      activeDim.value &&
+      activeDim.value.code === 'pattern' &&
+      seriesList.value.length > 0,
+  );
+
+  const activeSeriesName = computed(() => {
+    if (!showSeriesRow.value) return '';
+    const m = state.materials.find((it) => it.id === state.materialId);
+    return m ? String(m.name || '').trim() : '';
   });
+
+  function groupShortName(it) {
+    const name = String(it.groupName || '').trim();
+    if (name) return name.replace(/类$/, '');
+    return it.groupId === 2 ? '哑光' : '高光';
+  }
+
+  function syncOrientation() {
+    try {
+      const info = uni.getSystemInfoSync();
+      isLandscape.value = info.windowWidth > info.windowHeight;
+    } catch (e) {
+      isLandscape.value = false;
+    }
+  }
+
+  function normalizeFilters(list) {
+    return list.map((dim) => {
+      const alias = dimNameAlias.find((it) => it.code === dim.code && it.from === dim.name);
+      return {
+        ...dim,
+        name: alias ? alias.to : dim.name,
+        options: Array.isArray(dim.options) ? dim.options : [],
+      };
+    });
+  }
 
   function buildQuery() {
     const q = { mode: state.mode };
@@ -337,12 +414,15 @@
     try {
       const res = await sheep.$api.vr.filter(state.mode);
       const { ok, data } = sheep.$helper.unwrap(res);
-      state.filters = ok && Array.isArray(data) ? data : [];
+      const list = ok && Array.isArray(data) ? data : [];
+      state.filters = list.length ? normalizeFilters(list) : defaultFilters[state.mode];
       state.activeDim = 0;
       state.activeOption = '';
     } catch (e) {
-      // 维度加载失败不阻塞画布
-      state.filters = [];
+      // 维度加载失败不阻塞画布，用默认维度兜底
+      state.filters = defaultFilters[state.mode];
+      state.activeDim = 0;
+      state.activeOption = '';
     }
   }
 
@@ -391,6 +471,7 @@
   }
 
   async function switchMode(mode) {
+    if (state.mode === mode) return;
     state.mode = mode;
     state.materialId = null;
     state.spaceId = null;
@@ -400,11 +481,6 @@
     await loadScenes();
   }
 
-  function toggleMode() {
-    if (state.loading) return;
-    switchMode(state.mode === 1 ? 2 : 1);
-  }
-
   async function onMaterialTap(it) {
     state.materialId = state.materialId === it.id ? null : it.id;
     await loadScenes();
@@ -412,6 +488,12 @@
 
   async function onSpaceTap(it) {
     state.spaceId = state.spaceId === it.id ? null : it.id;
+    await loadScenes();
+  }
+
+  // 系列色卡：选中该系列的第一条材质，再按材质过滤场景
+  async function onSeriesTap(s) {
+    state.materialId = s.materialId;
     await loadScenes();
   }
 
@@ -433,6 +515,24 @@
   function onCanvasTap() {
     // 点击画布切换到下一张（与参考图沉浸浏览一致）
     if (state.scenes.length > 1) nextScene();
+  }
+
+  // 参考截图未展示左右翻页箭头，改为左右滑动翻页（保留上一张/下一张能力）
+  function onTouchStart(e) {
+    const touch = (e.touches && e.touches[0]) || (e.changedTouches && e.changedTouches[0]);
+    touchStartX = touch ? touch.clientX : 0;
+  }
+
+  function onTouchEnd(e) {
+    const touch = (e.changedTouches && e.changedTouches[0]) || null;
+    if (!touch) return;
+    const delta = touch.clientX - touchStartX;
+    if (Math.abs(delta) < 40) return;
+    if (delta > 0) {
+      prevScene();
+    } else {
+      nextScene();
+    }
   }
 
   function onPano() {
@@ -460,6 +560,14 @@
       bgmCtx.pause();
     }
     sheep.$router.go(url);
+  }
+
+  // 参考截图右侧「Ai设计」按 R8 不做，改为「设计上门」跳预约申请
+  function goAppointment() {
+    if (bgmCtx && state.bgmPlaying) {
+      bgmCtx.pause();
+    }
+    sheep.$router.go('/pages/appointment/index');
   }
 
   function goHome() {
@@ -554,12 +662,18 @@
   }
 
   onLoad(() => {
+    syncOrientation();
     reloadAll();
     loadVrConfig();
   });
 
   onShow(() => {
+    syncOrientation();
     uni.hideTabBar({ fail: () => {} });
+  });
+
+  onResize(() => {
+    syncOrientation();
   });
 
   onHide(() => {
@@ -577,12 +691,58 @@
 </script>
 
 <style lang="scss" scoped>
+  /*
+   * 尺寸双套：is-landscape 按参考截图比例（横屏）；is-portrait 为设备未旋转时的兼容放大。
+   * 参考截图 2436x1120（CSS 812x373），1rpx ≈ 1.08px。
+   */
   .vr-page {
+    /* 横屏基准（对齐截图） */
+    --vr-edge: 14rpx;
+    --vr-thumb: 58rpx;
+    --vr-thumb-gap: 10rpx;
+    --vr-thumb-label: 12rpx;
+    --vr-chip-f: 13rpx;
+    --vr-chip-h: 24rpx;
+    --vr-chip-pad: 10rpx;
+    --vr-series-w: 74rpx;
+    --vr-series-h: 38rpx;
+    --vr-series-label-h: 19rpx;
+    --vr-series-f: 11rpx;
+    --vr-count-f: 20rpx;
+    --vr-right-f: 14rpx;
+    --vr-back-s: 56rpx;
+    --vr-back-f: 12rpx;
+    --vr-tool-s: 34rpx;
+    --vr-tool-f: 17rpx;
+    --vr-bottom-offset: 12rpx;
+
     position: relative;
     width: 100vw;
-    height: calc(100vh - 50px);
+    height: 100vh;
     background-color: #0e0e0e;
     overflow: hidden;
+  }
+
+  .vr-page.is-portrait {
+    /* 竖屏兼容（约为横屏的 2 倍，保持相近物理尺寸） */
+    --vr-edge: 24rpx;
+    --vr-thumb: 120rpx;
+    --vr-thumb-gap: 18rpx;
+    --vr-thumb-label: 20rpx;
+    --vr-chip-f: 24rpx;
+    --vr-chip-h: 56rpx;
+    --vr-chip-pad: 22rpx;
+    --vr-series-w: 136rpx;
+    --vr-series-h: 80rpx;
+    --vr-series-label-h: 40rpx;
+    --vr-series-f: 18rpx;
+    --vr-count-f: 34rpx;
+    --vr-right-f: 22rpx;
+    --vr-back-s: 112rpx;
+    --vr-back-f: 20rpx;
+    --vr-tool-s: 76rpx;
+    --vr-tool-f: 38rpx;
+    --vr-bottom-offset: 24rpx;
   }
 
   /* 加载态 */
@@ -607,10 +767,10 @@
     position: absolute;
     left: 0;
     right: 0;
-    bottom: 160rpx;
+    bottom: 22%;
     text-align: center;
     color: #ffffff;
-    font-size: 28rpx;
+    font-size: 26rpx;
     letter-spacing: 2rpx;
   }
 
@@ -620,10 +780,11 @@
     min-height: 100%;
   }
 
-  /* 主画布 */
+  /* 主画布：黑底 contain（参考 S02–S06 两侧留黑边给浮层） */
   .vr-canvas {
     position: absolute;
     inset: 0;
+    background-color: #0e0e0e;
   }
 
   .vr-canvas-img {
@@ -666,75 +827,83 @@
     color: rgba(255, 255, 255, 0.55);
   }
 
-  /* 左上角当前选中 */
-  .vr-current {
+  /* 模式切换（截图未体现，保留原有能力） */
+  .vr-mode {
     position: absolute;
-    left: 24rpx;
-    top: 24rpx;
-    z-index: 20;
+    left: calc(var(--vr-thumb) + var(--vr-edge) * 2);
+    top: var(--vr-edge);
+    z-index: 21;
     display: flex;
-    flex-direction: column;
-    align-items: center;
+    padding: 3rpx;
+    border-radius: 999rpx;
+    background: rgba(0, 0, 0, 0.45);
   }
 
-  .vr-current-thumb {
-    width: 120rpx;
-    height: 120rpx;
-    border-radius: 16rpx;
-    overflow: hidden;
-    border: 2rpx solid rgba(255, 255, 255, 0.7);
-    background: rgba(0, 0, 0, 0.35);
+  .vr-mode-item {
+    padding: 0 var(--vr-chip-pad);
+    height: var(--vr-chip-h);
+    line-height: var(--vr-chip-h);
+    border-radius: 999rpx;
+    font-size: var(--vr-chip-f);
+    color: rgba(255, 255, 255, 0.75);
+
+    &.active {
+      background: rgba(255, 255, 255, 0.9);
+      color: #1a1a1a;
+      font-weight: 600;
+    }
   }
 
-  .vr-current-img {
-    width: 100%;
-    height: 100%;
-  }
-
-  .vr-current-tag {
-    margin-top: 10rpx;
-    padding: 0 16rpx;
-    height: 40rpx;
-    line-height: 40rpx;
-    border-radius: 20rpx;
-    background: rgba(0, 0, 0, 0.5);
-    color: #ffffff;
-    font-size: 22rpx;
-  }
-
-  /* 左侧竖排 */
+  /* 左侧竖排缩略图 */
   .vr-left {
     position: absolute;
-    left: 24rpx;
-    top: 200rpx;
-    bottom: 280rpx;
+    left: var(--vr-edge);
+    top: var(--vr-edge);
+    bottom: 150rpx;
     z-index: 20;
-    width: 132rpx;
+    width: var(--vr-thumb);
     display: flex;
-    flex-direction: column;
-    overflow-y: auto;
+  }
+
+  .vr-left-scroll {
+    height: 100%;
+    width: 100%;
+  }
+
+  .vr-left-toggle {
+    position: absolute;
+    right: -24rpx;
+    top: 2rpx;
+    width: 22rpx;
+    height: 44rpx;
+    line-height: 44rpx;
+    text-align: center;
+    color: rgba(255, 255, 255, 0.7);
+    font-size: 20rpx;
+    letter-spacing: -2rpx;
   }
 
   .vr-thumb {
     position: relative;
-    width: 120rpx;
-    height: 120rpx;
-    border-radius: 16rpx;
-    overflow: hidden;
-    margin-bottom: 18rpx;
-    border: 2rpx solid rgba(255, 255, 255, 0.35);
-    background: rgba(0, 0, 0, 0.35);
-    flex-shrink: 0;
+    width: var(--vr-thumb);
+    height: var(--vr-thumb);
+    border-radius: 4rpx;
+    /* 额外留出下方分组文案的空间 */
+    margin-bottom: calc(var(--vr-thumb-gap) + 22rpx);
+    border: 2rpx solid rgba(255, 255, 255, 0.45);
+    background: rgba(255, 255, 255, 0.08);
+    overflow: visible;
 
     &.active {
       border-color: #ffffff;
-      box-shadow: 0 0 0 2rpx rgba(255, 255, 255, 0.6);
     }
   }
 
   .vr-thumb-img {
     width: 100%;
     height: 100%;
+    border-radius: 2rpx;
+    display: block;
   }
 
   .vr-thumb-text {
@@ -744,94 +913,86 @@
     align-items: center;
     justify-content: center;
     color: #ffffff;
-    font-size: 40rpx;
+    font-size: 22rpx;
     font-weight: 600;
   }
 
+  /* 截图：缩略图右上角深色小标签「高光」 */
   .vr-thumb-badge {
     position: absolute;
-    left: 0;
-    bottom: 0;
-    right: 0;
-    height: 34rpx;
-    line-height: 34rpx;
-    text-align: center;
-    font-size: 18rpx;
+    right: -2rpx;
+    top: -2rpx;
+    padding: 0 5rpx;
+    height: 18rpx;
+    line-height: 18rpx;
+    border-radius: 3rpx;
+    font-size: 11rpx;
     color: #ffffff;
-    background: rgba(0, 0, 0, 0.5);
+    background: rgba(0, 0, 0, 0.65);
+  }
+
+  /* 截图：缩略图下方分组文案「高光类 / 哑光类」 */
+  .vr-thumb-label {
+    position: absolute;
+    left: -6rpx;
+    right: -6rpx;
+    top: calc(100% + 4rpx);
+    text-align: center;
+    font-size: var(--vr-thumb-label);
+    color: rgba(255, 255, 255, 0.85);
+    white-space: nowrap;
   }
 
   .vr-space {
-    width: 120rpx;
-    margin-bottom: 18rpx;
+    width: var(--vr-thumb);
+    margin-bottom: calc(var(--vr-thumb-gap) + 22rpx);
     display: flex;
     flex-direction: column;
     align-items: center;
     flex-shrink: 0;
-    padding: 8rpx;
-    border-radius: 16rpx;
-    background: rgba(0, 0, 0, 0.35);
-    border: 2rpx solid transparent;
 
-    &.active {
+    &.active .vr-space-img,
+    &.active .vr-space-thumb-text {
       border-color: #ffffff;
-      background: rgba(255, 255, 255, 0.16);
+      box-shadow: 0 0 0 2rpx rgba(255, 255, 255, 0.9);
     }
   }
 
   .vr-space-img {
-    width: 104rpx;
-    height: 104rpx;
-    border-radius: 12rpx;
+    width: var(--vr-thumb);
+    height: var(--vr-thumb);
+    border-radius: 4rpx;
+    border: 2rpx solid rgba(255, 255, 255, 0.45);
+    box-sizing: border-box;
   }
 
   .vr-space-thumb-text {
-    width: 104rpx;
-    height: 104rpx;
-    line-height: 104rpx;
-    text-align: center;
-    border-radius: 12rpx;
-    background: rgba(255, 255, 255, 0.14);
-    color: #ffffff;
-    font-size: 36rpx;
-    font-weight: 600;
+    width: var(--vr-thumb);
+    height: var(--vr-thumb);
+    border-radius: 4rpx;
+    border: 2rpx solid rgba(255, 255, 255, 0.45);
+    background: rgba(255, 255, 255, 0.08);
+    box-sizing: border-box;
   }
 
   .vr-space-name {
-    margin-top: 8rpx;
-    font-size: 20rpx;
-    color: #ffffff;
+    margin-top: 4rpx;
+    font-size: var(--vr-thumb-label);
+    color: rgba(255, 255, 255, 0.85);
     text-align: center;
+    white-space: nowrap;
   }
 
-  /* 左下角计数 */
+  /* 左下角计数（截图无翻页箭头，改为左右滑动） */
   .vr-counter {
     position: absolute;
-    left: 24rpx;
-    bottom: 190rpx;
+    left: calc(var(--vr-thumb) + var(--vr-edge) * 2);
+    bottom: 84rpx;
     z-index: 20;
-    display: flex;
-    align-items: center;
-  }
-
-  .vr-arrow {
-    width: 56rpx;
-    height: 56rpx;
-    line-height: 52rpx;
-    text-align: center;
-    border-radius: 50%;
-    background: rgba(0, 0, 0, 0.5);
-    border: 1rpx solid rgba(255, 255, 255, 0.45);
-    color: #ffffff;
-    font-size: 40rpx;
-  }
-
-  .vr-counter-text {
-    min-width: 96rpx;
-    text-align: center;
-    font-size: 32rpx;
+    font-size: var(--vr-count-f);
     color: #ffffff;
     font-weight: 500;
+    letter-spacing: 1rpx;
   }
 
   /* 底部筛选 */
@@ -841,114 +1002,190 @@
     right: 0;
     bottom: 0;
     z-index: 20;
-    padding: 16rpx 24rpx 28rpx;
-    background: linear-gradient(180deg, rgba(0, 0, 0, 0), rgba(0, 0, 0, 0.72));
+    padding-bottom: var(--vr-bottom-offset);
+    background: linear-gradient(180deg, rgba(0, 0, 0, 0), rgba(0, 0, 0, 0.45));
+  }
+
+  .vr-bottom-body {
+    /* 左侧让开缩略图列、右侧让开调色盘/音乐按钮，与参考截图的行起止位置一致 */
+    padding: 10rpx calc(var(--vr-tool-s) + var(--vr-edge) * 2) 6rpx
+      calc(var(--vr-thumb) + var(--vr-edge) * 2);
   }
 
   .vr-dim-row,
+  .vr-series-row,
   .vr-option-row {
     white-space: nowrap;
     width: 100%;
   }
 
+  .vr-series-row,
   .vr-option-row {
-    margin-top: 14rpx;
+    margin-top: 8rpx;
   }
 
   .vr-dim {
     display: inline-block;
-    padding: 0 22rpx;
-    height: 56rpx;
-    line-height: 56rpx;
-    margin-right: 14rpx;
-    border-radius: 28rpx;
-    font-size: 24rpx;
-    color: rgba(255, 255, 255, 0.85);
-    background: rgba(255, 255, 255, 0.12);
+    padding: 0 var(--vr-chip-pad);
+    height: var(--vr-chip-h);
+    line-height: var(--vr-chip-h);
+    margin-right: 8rpx;
+    border-radius: 4rpx;
+    font-size: var(--vr-chip-f);
+    color: #3a3a3a;
+    background: rgba(255, 255, 255, 0.92);
 
     &.active {
-      background: #f2c97d;
-      color: #1a1a1a;
+      background: #545454;
+      color: #ffffff;
       font-weight: 600;
     }
   }
 
   .vr-option {
     display: inline-block;
-    padding: 0 20rpx;
-    height: 48rpx;
-    line-height: 48rpx;
-    margin-right: 12rpx;
-    border-radius: 24rpx;
-    font-size: 22rpx;
+    padding: 0 var(--vr-chip-pad);
+    height: var(--vr-chip-h);
+    line-height: var(--vr-chip-h);
+    margin-right: 8rpx;
+    border-radius: 4rpx;
+    font-size: var(--vr-chip-f);
     color: #ffffff;
-    background: rgba(0, 0, 0, 0.45);
-    border: 1rpx solid rgba(255, 255, 255, 0.25);
+    background: rgba(90, 90, 90, 0.92);
 
     &.active {
-      background: #ffffff;
+      background: rgba(255, 255, 255, 0.92);
       color: #1a1a1a;
-      border-color: #ffffff;
       font-weight: 600;
     }
   }
 
-  /* 右侧竖排按钮 */
+  /* 材质系列色卡（参考 S02 第二行） */
+  .vr-series {
+    position: relative;
+    display: inline-block;
+    width: var(--vr-series-w);
+    height: var(--vr-series-h);
+    margin-right: 8rpx;
+    border-radius: 3rpx;
+    overflow: hidden;
+    border: 2rpx solid transparent;
+    background: rgba(255, 255, 255, 0.12);
+    vertical-align: top;
+
+    &.active {
+      border-color: #3b6fe0;
+    }
+  }
+
+  .vr-series-img {
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+
+  .vr-series-text {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #ffffff;
+    font-size: var(--vr-series-f);
+  }
+
+  .vr-series-name {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: var(--vr-series-label-h);
+    line-height: var(--vr-series-label-h);
+    text-align: center;
+    font-size: var(--vr-series-f);
+    color: #ffffff;
+    background: rgba(90, 90, 90, 0.9);
+    overflow: hidden;
+  }
+
+  .vr-bottom-toggle {
+    position: absolute;
+    left: 50%;
+    bottom: 2rpx;
+    transform: translateX(-50%);
+    width: 40rpx;
+    height: 26rpx;
+    line-height: 26rpx;
+    text-align: center;
+    font-size: 20rpx;
+    color: rgba(255, 255, 255, 0.85);
+  }
+
+  /* 右侧竖排：文字按钮（截图无圆形底） */
   .vr-right {
     position: absolute;
-    right: 20rpx;
-    bottom: 190rpx;
+    right: var(--vr-edge);
+    top: 84rpx;
     z-index: 20;
+    width: 96rpx;
     display: flex;
     flex-direction: column;
     align-items: center;
   }
 
-  .vr-right-btn {
-    width: 116rpx;
-    height: 116rpx;
-    border-radius: 50%;
-    margin-bottom: 20rpx;
-    background: rgba(0, 0, 0, 0.55);
-    border: 1rpx solid rgba(255, 255, 255, 0.35);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 10rpx;
-    box-sizing: border-box;
+  .vr-right-text-btn {
+    width: 100%;
+    height: 40rpx;
+    line-height: 40rpx;
+    margin-bottom: 6rpx;
+    text-align: center;
+    font-size: var(--vr-right-f);
+    color: #ffffff;
+    text-shadow: 0 1rpx 4rpx rgba(0, 0, 0, 0.6);
 
     &.active {
-      background: rgba(255, 255, 255, 0.92);
-      border-color: #ffffff;
-
-      .vr-right-text {
-        color: #1a1a1a;
-      }
-    }
-  }
-
-  .vr-right-text {
-    font-size: 22rpx;
-    line-height: 28rpx;
-    color: #ffffff;
-    text-align: center;
-  }
-
-  .vr-back {
-    background: #f5a623;
-    border-color: #f5a623;
-
-    .vr-right-text {
-      color: #ffffff;
+      background: rgba(120, 120, 120, 0.85);
+      border-radius: 4rpx;
       font-weight: 600;
     }
+  }
+
+  .vr-right-toggle {
+    width: 100%;
+    height: 34rpx;
+    line-height: 34rpx;
+    margin: 4rpx 0 8rpx;
+    text-align: center;
+    font-size: 18rpx;
+    color: rgba(255, 255, 255, 0.75);
+    letter-spacing: 1rpx;
+  }
+
+  /* 橙红圆形「返回首页」（色值按 docs/18 §4.2 目测 #D75A1E，真机取色待定） */
+  .vr-back {
+    width: var(--vr-back-s);
+    height: var(--vr-back-s);
+    border-radius: 50%;
+    background: #d75a1e;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .vr-back-text {
+    font-size: var(--vr-back-f);
+    line-height: calc(var(--vr-back-f) + 4rpx);
+    color: #ffffff;
+    font-weight: 600;
+    text-align: center;
   }
 
   /* 右下角辅助工具：调色盘 + 背景音乐 */
   .vr-tools {
     position: absolute;
-    right: 24rpx;
-    bottom: 40rpx;
+    right: var(--vr-edge);
+    bottom: 24rpx;
     z-index: 22;
     display: flex;
     flex-direction: column;
@@ -956,10 +1193,10 @@
   }
 
   .vr-tool-btn {
-    width: 76rpx;
-    height: 76rpx;
+    width: var(--vr-tool-s);
+    height: var(--vr-tool-s);
     border-radius: 50%;
-    margin-top: 16rpx;
+    margin-top: 10rpx;
     background: rgba(0, 0, 0, 0.55);
     border: 1rpx solid rgba(255, 255, 255, 0.35);
     display: flex;
@@ -977,15 +1214,15 @@
   }
 
   .vr-tool-icon {
-    font-size: 38rpx;
+    font-size: var(--vr-tool-f);
     color: #ffffff;
-    line-height: 38rpx;
+    line-height: var(--vr-tool-f);
   }
 
   .vr-palette {
     position: absolute;
-    right: 116rpx;
-    bottom: 40rpx;
+    right: 100rpx;
+    bottom: 24rpx;
     z-index: 22;
     width: 360rpx;
     padding: 20rpx 22rpx;
