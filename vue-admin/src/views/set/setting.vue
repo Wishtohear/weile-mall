@@ -75,7 +75,7 @@
         type="info"
         :closable="false"
         title="首页功能宫格"
-        description="数组，每项 { title, subTitle, icon, url, highlight }；参考图为 3 项，不含 AI 换家。"
+        description="数组，每项 { title, subTitle, icon, url, highlight }；参考图为 4 项，AI 换家按 R8 不做，第 4 格为 VR演示厅。"
         class="mb20"
       />
       <el-table :data="homeMenus" border size="small">
@@ -291,6 +291,21 @@
       </el-form-item>
     </el-form>
 
+    <!-- 预约页营销图：预约申请页底部长图（sys_config.mall.appointmentPromo，V31） -->
+    <el-form v-else-if="activeKey === CFG_APPOINTMENT_PROMO" label-width="140px" class="mt20">
+      <el-alert
+        type="info"
+        :closable="false"
+        title="预约页营销图"
+        description="预约申请页表单下方的营销长图；留空时小程序不展示该区块，不占位。"
+        class="mb20"
+      />
+      <el-form-item label="营销长图">
+        <oss-image-upload v-model="appointmentPromo" :limit="1"/>
+        <div class="text-gray fs12">建议竖版长图（如 750×2000），留空则不展示</div>
+      </el-form-item>
+    </el-form>
+
     <!-- 原有富文本配置（客服/隐私/常见问题/关于我们）保持不变 -->
     <template v-else>
       <Editor v-model="currentConfig.configValue" placeholder="请输入内容" type="url"></Editor>
@@ -317,6 +332,7 @@ const CFG_VIDEO_DOWNLOAD = 'mall.videoDownload'
 const CFG_VR = 'mall.vr'
 const CFG_PRODUCT_SERVICE = 'mall.productService'
 const CFG_POSTER = 'mall.poster'
+const CFG_APPOINTMENT_PROMO = 'mall.appointmentPromo'
 
 function emptyCommentCfg() {
   return {sensitiveWordsText: '', maxContentLength: 1000, maxPerMinute: 5, maxPerDay: 50}
@@ -387,6 +403,7 @@ export default {
       CFG_VR,
       CFG_PRODUCT_SERVICE,
       CFG_POSTER,
+      CFG_APPOINTMENT_PROMO,
       activeKey: 'mall.contact',
       tabList: [
         {label: '客服配置', value: 'mall.contact'},
@@ -404,6 +421,7 @@ export default {
         {label: 'VR演示厅', value: CFG_VR},
         {label: '服务保障', value: CFG_PRODUCT_SERVICE},
         {label: '分享海报', value: CFG_POSTER},
+        {label: '预约页营销图', value: CFG_APPOINTMENT_PROMO},
       ],
       configList: [],
       currentConfig: {
@@ -421,6 +439,7 @@ export default {
       vrCfg: emptyVrCfg(),
       productService: [],
       posterCfg: emptyPosterCfg(),
+      appointmentPromo: '',
       saving: false,
     }
   },
@@ -486,6 +505,9 @@ export default {
         this.posterCfg = Object.assign(emptyPosterCfg(), {
           bg: parsed.bg || '',
         })
+      } else if (this.activeKey === CFG_APPOINTMENT_PROMO) {
+        // 纯文本配置：图片 URL 或对象存储 key
+        this.appointmentPromo = value || ''
       }
     },
     getData() {
@@ -563,6 +585,9 @@ export default {
       }
       if (this.activeKey === CFG_POSTER) {
         return JSON.stringify({bg: this.posterCfg.bg || ''})
+      }
+      if (this.activeKey === CFG_APPOINTMENT_PROMO) {
+        return this.appointmentPromo || ''
       }
       return this.currentConfig.configValue
     },
