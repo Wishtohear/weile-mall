@@ -67,7 +67,7 @@
               <view class="case-play">
                 <text class="cicon-play-arrow"></text>
               </view>
-              <view v-if="it.tag" class="case-badge">{{ it.tag }}</view>
+              <view class="case-badge">{{ it.tag || '案例' }}</view>
             </view>
             <view class="case-title ss-line-2">{{ it.title }}</view>
           </view>
@@ -89,7 +89,7 @@
               <view class="case-play">
                 <text class="cicon-play-arrow"></text>
               </view>
-              <view v-if="it.tag" class="case-badge">{{ it.tag }}</view>
+              <view class="case-badge">{{ it.tag || '案例' }}</view>
             </view>
             <view class="case-title ss-line-2">{{ it.title }}</view>
           </view>
