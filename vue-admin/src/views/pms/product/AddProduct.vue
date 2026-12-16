@@ -36,16 +36,43 @@
         </el-row>
         <el-row>
           <el-col :span="8">
+            <el-form-item label="产品类型" prop="productType">
+              <el-select v-model="form.productType" placeholder="请选择产品类型" style="width: 100%">
+                <el-option label="商城商品" :value="1"></el-option>
+                <el-option label="产品介绍（无支付）" :value="2"></el-option>
+              </el-select>
+            </el-form-item>
+          </el-col>
+          <el-col :span="8">
+            <el-form-item label="所属系列" prop="seriesId">
+              <el-select v-model="form.seriesId" placeholder="请选择一级分类" clearable style="width: 100%">
+                <el-option v-for="it in seriesOptions" :key="it.value" :label="it.label" :value="it.value"></el-option>
+              </el-select>
+            </el-form-item>
+          </el-col>
+          <el-col :span="8">
+            <el-form-item label="副标题" prop="summary">
+              <el-input v-model="form.summary" placeholder="卖点短句，如：天然纹理·浑然天成" maxlength="255" show-word-limit></el-input>
+            </el-form-item>
+          </el-col>
+        </el-row>
+        <el-row>
+          <el-col :span="6">
             <el-form-item label="价格" prop="price">
               <el-input v-model="form.price" placeholder="请输入PRICE"></el-input>
             </el-form-item>
           </el-col>
-          <el-col :span="8">
-            <el-form-item label="单位" prop="unit">
-              <el-input v-model="form.unit" placeholder="请输入单位"></el-input>
+          <el-col :span="6">
+            <el-form-item label="优惠前价" prop="priceOriginal">
+              <el-input v-model="form.priceOriginal" placeholder="展示「优惠前」价格"></el-input>
             </el-form-item>
           </el-col>
-          <el-col :span="8">
+          <el-col :span="6">
+            <el-form-item label="单位" prop="unit">
+              <el-input v-model="form.unit" placeholder="如：平方"></el-input>
+            </el-form-item>
+          </el-col>
+          <el-col :span="6">
             <el-form-item label="商品重量" prop="weight">
               <el-input v-model="form.weight" placeholder="商品重量，默认为克"></el-input>
             </el-form-item>
@@ -169,6 +196,12 @@
         <div slot="header">
           <span>详情页</span>
         </div>
+        <el-form-item label="详情视频" prop="videoUrl">
+          <video-upload v-model="form.videoUrl"></video-upload>
+        </el-form-item>
+        <el-form-item label="视频封面" prop="videoCover">
+          <oss-image-upload v-model="form.videoCover" :limit="1"></oss-image-upload>
+        </el-form-item>
         <el-form-item label="移动端" prop="detailMobileHtml">
           <Editor v-model="form.detailMobileHtml" placeholder="请输入内容" type="url"></Editor>
         </el-form-item>
@@ -191,11 +224,13 @@ import {addPmsProduct, getPmsProduct, updatePmsProduct} from "@/api/pms/product"
 import {listProductParam, saveProductParam} from "@/api/pms/productParam";
 import ProductCategorySelect from "@/views/components/ProductCategorySelect";
 import BrandSelect from "@/views/components/BrandSelect";
+import VideoUpload from "@/components/VideoUpload/index.vue";
+import {mapGetters} from "vuex";
 
 export default {
   name: "AddProduct",
   dicts: ['pms_publish_status'],
-  components: {BrandSelect, ProductCategorySelect},
+  components: {BrandSelect, ProductCategorySelect, VideoUpload},
   data() {
     return {
        rules: {
@@ -205,7 +240,9 @@ export default {
        },
       form: {
          publishStatus: 0,
-         sort: 1000
+         sort: 1000,
+         // 1=商城商品；2=产品介绍（无支付）。新增默认商城商品，保持原有行为
+         productType: 1
       },
       skuAttr:[],
       albumPics:null,
@@ -223,8 +260,20 @@ export default {
       maxOptionNum: 44
     }
   },
+  computed: {
+    ...mapGetters(['productCategories']),
+    /** 一级分类即「系列」（parentId=0），用于选择 pms_product.series_id */
+    seriesOptions() {
+      return (this.productCategories || [])
+        .filter(it => !it.parentId || Number(it.parentId) === 0)
+        .map(it => ({label: it.name, value: it.id}))
+    }
+  },
   created() {
     const {id} = this.$route.query
+    if (!this.productCategories || this.productCategories.length === 0) {
+      this.$store.dispatch('mall/loadProductCategories')
+    }
     if (id) {
       this.getInfo(id);
     }
@@ -333,6 +382,10 @@ export default {
     },
     /** 提交按钮 */
     submitForm() {
+      // 清空的下拉/数字项统一转 null，避免空串传到后端 Long/BigDecimal
+      if (this.form.seriesId === '') this.form.seriesId = null;
+      if (this.form.priceOriginal === '') this.form.priceOriginal = null;
+      if (!this.form.productType) this.form.productType = 1;
       this.$refs["form"].validate(valid => {
         if (valid) {
           if(this.albumPics){
