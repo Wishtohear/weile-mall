@@ -279,8 +279,10 @@
   let touchStartX = 0;
 
   // 维度编码 -> 场景查询参数
+  // spaceStyle（空间场景风格）后端无独立字段，与 style 一样按 style_tags 模糊匹配（V36 说明）
   const dimParamMap = {
     pattern: 'materialId',
+    spaceStyle: 'style',
     style: 'style',
     color: 'color',
     door: 'door',
