@@ -43,6 +43,10 @@ weile-mall/
 │   ├── 10-实施路线与验收标准.md
 │   ├── 11-范围排除与风险登记.md
 │   ├── 12-二次核对发现记录.md
+│   ├── 13-阻塞项修复与S1实施记录.md
+│   ├── 14-架构与模块说明.md        # 源码阅读：三端架构、鉴权、分页、存储、定时任务
+│   ├── 15-功能清单与复用性评估.md   # 源码阅读：功能清单 + 直接复用/改名复用/需新开发
+│   ├── 16-仓库概览.md              # 一页速览：用途、三个关键目录、一条边界
 │   └── 小程序参考/              # 参考小程序真机截图（18 张）
 ├── uniapp-mall/                # 微信小程序 / H5（uni-app + Vue3 + Pinia）
 ├── vue-admin/                  # 管理后台（RuoYi-Vue + Vue2 + Element UI）
@@ -50,6 +54,9 @@ weile-mall/
 ├── AGENTS.md                   # 面向 AI / 协作开发者的工程约定
 └── README.md
 ```
+
+> **关于 `agents.md`**：本仓库的协作约定文件沿用既有命名 `AGENTS.md`（内容即项目背景、模块边界、开发约定、常用命令、注意事项）。
+> 不再另建小写 `agents.md`，避免 Windows / macOS 大小写不敏感文件系统上出现同名冲突。
 
 ---
 
@@ -91,8 +98,8 @@ weile-mall/
 | ORM | MyBatis-Plus 3.4.0 + PageHelper |
 | 数据库 | MySQL（utf8mb4） |
 | 缓存 | Redis（Lettuce） |
-| 对象存储 | 阿里云 OSS（`aliyun-sdk-oss 3.15.2`），**待接入七牛云** |
-| 支付 | 微信支付 `wechatpay-java 0.2.9`（JSAPI） |
+| 对象存储 | **`StorageService` 统一抽象**：`AliyunOssStorage`（存量图片）+ `QiniuStorage`（视频/封面），`StorageRouter` 按 `biz` 前缀路由；七牛真实凭证未配 |
+| 支付 | 微信支付 `wechatpay-java 0.2.9`（JSAPI），代码保留、小程序入口隐藏 |
 | 短信 | 阿里云短信 `dysmsapi20170525` |
 | 工具 | hutool 5.7.13、fastjson 2.0.43、MapStruct 1.4.2 |
 
@@ -225,9 +232,12 @@ set NODE_OPTIONS=--max_old_space_size=4096 --openssl-legacy-provider
 npm run build:prod
 ```
 
-默认地址：`http://localhost:8099`，devServer 代理到 `http://localhost:8080`。
+默认地址：`http://localhost:8099`。
 
-> `.env.development` / `.env.production` 中的 `VUE_APP_BASE_API` 指向后端地址，需按环境调整。
+> ⚠️ **实际配置提醒**：`vue.config.js` 里虽然写了 devServer 代理到 `http://localhost:8080`，
+> 但当前 `.env.development` 的 `VUE_APP_BASE_API` 是**绝对地址** `https://mall.ichengle.top/api`（`/dev-api` 那行被注释），
+> 因此代理不生效，本地起前端会直连该远端地址。要连本地后端，请把 `VUE_APP_BASE_API` 改成 `/dev-api`。
+> `.env.production` 同样是 `https://mall.ichengle.top/api`。
 > **菜单由后端下发**，新增页面必须插 `sys_menu` + `sys_role_menu`，否则页面存在但菜单不显示。
 
 ### 4.4 小程序
@@ -244,15 +254,20 @@ npm run dev:h5
 
 微信小程序：用微信开发者工具打开 `uniapp-mall/dist/dev/mp-weixin`。
 
-**接口地址配置**（`uniapp-mall/.env`）：
+**接口地址配置**（`uniapp-mall/.env`，以仓库实际值为准）：
 
 ```ini
-SHOPRO_DEV_BASE_URL = http://localhost:8080
-SHOPRO_BASE_URL     = https://your-domain.com
-SHOPRO_APPID        = wx________________   # ⚠️ 需替换为威勒自己的小程序 appid
+SHOPRO_BASE_URL     = https://mall.ichengle.top/api/   # 正式环境
+# SHOPRO_DEV_BASE_URL = http://localhost:8080          # 本地后端（当前被注释）
+SHOPRO_DEV_BASE_URL = https://mall.ichengle.top/api/   # 开发环境实际值
+SHOPRO_APPID        = wx0a5f3d7cabd3ebbf
+SHOPRO_STATIC_URL   = local
 ```
 
-> `manifest.json` 中的 `mp-weixin.appid` 当前为模板遗留值，**上线前必须替换**。
+> ⚠️ 要连本地后端，把 `SHOPRO_DEV_BASE_URL` 改成 `http://localhost:8080`（当前 dev 实际指向远端）。
+> ⚠️ 小程序 appid 在仓库内有**两处不一致**：`.env` 的 `SHOPRO_APPID = wx0a5f3d7cabd3ebbf`，
+> 而 `src/manifest.json` 的 `mp-weixin.appid = wxf336d6b2889047c1`。正式发布前需确认哪一个属于威勒，
+> 两处改成同一值（当前状态：**未确认**）。
 
 ---
 
@@ -284,6 +299,14 @@ SHOPRO_APPID        = wx________________   # ⚠️ 需替换为威勒自己的�
 | 后端 | 03 → 06 → 07 → 08 → 09 |
 | 架构 / 负责人 | 00 → 05 → 06 → 10 → 11 |
 | **所有人动工前** | **12（已订正错误 + 漏点 + 新决策）** |
+
+**源码阅读补全（2026-12 追加，基于实际代码）**：
+
+| 文档 | 内容 |
+|---|---|
+| [16-仓库概览](docs/16-仓库概览.md) | 一页速览：用途一句话 / 三个关键目录 / 一条边界说明 |
+| [14-架构与模块说明](docs/14-架构与模块说明.md) | 三端架构、鉴权链路、两套分页与响应形态、Flyway、存储抽象、定时任务、动态菜单、tabbar 真身 |
+| [15-功能清单与复用性评估](docs/15-功能清单与复用性评估.md) | 23 个功能域的三端落地位置 + 「直接复用 / 改名复用 / 需新开发」结论 + 遗留死接口清单 + 未确认项 |
 
 ---
 
