@@ -48,7 +48,7 @@ export default {
     return {
       uploading: false,
       percent: 0,
-      uploadUrl: process.env.VUE_APP_BASE_API + '/h5/file/uploadVideo',
+      uploadUrl: process.env.VUE_APP_BASE_API + '/oss/uploadVideo',
       headers: {
         Authorization: 'Bearer ' + getToken()
       }
@@ -79,12 +79,12 @@ export default {
     handleUploadSuccess(res) {
       this.uploading = false
       this.$modal.closeLoading()
-      // 后端返回 AjaxResult：{ code:200, data:{ key, url, size } }
-      if (!res || res.code !== 200 || !res.data) {
+      // 后端 /oss/uploadVideo 返回 AjaxResult，key/url/size 在顶层（与 /oss/upload 同风格）
+      if (!res || res.code !== 200 || !res.key) {
         this.$modal.msgError(res && res.msg ? res.msg : '上传失败')
         return
       }
-      const { key, url, size } = res.data
+      const { key, url, size } = res
       this.$emit('input', key)
       this.$emit('uploaded', { key, url, size })
       this.$modal.msgSuccess('视频上传成功')
