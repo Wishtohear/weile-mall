@@ -2,12 +2,15 @@ package com.cyl.h5.controller;
 
 import com.alibaba.fastjson.JSON;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
+import com.cyl.h5.config.SecurityUtil;
 import com.cyl.manager.ums.domain.entity.Address;
 import com.cyl.manager.ums.domain.entity.Feedback;
+import com.cyl.manager.ums.domain.entity.Member;
 import com.cyl.manager.ums.mapper.AddressMapper;
 import com.cyl.manager.ums.domain.dto.AddressDTO;
 import com.cyl.manager.ums.service.FeedbackService;
 import com.ruoyi.common.annotation.Log;
+import com.ruoyi.common.constant.HttpStatus;
 import com.ruoyi.common.core.domain.AjaxResult;
 import com.ruoyi.common.core.redis.RedisService;
 import com.ruoyi.common.enums.BusinessType;
@@ -142,9 +145,14 @@ public class H5CommonController {
   /**
    * 视频上传（大文件）。
    * <p>走七牛云（storage.router 按 biz=video 路由），返回 key 供入库。
+   * <p>鉴权：要求已登录会员（docs/20 §6.3 安全加固），未登录返回 401。
    */
   @PostMapping("/h5/file/uploadVideo")
   public AjaxResult uploadVideo(MultipartFile file) {
+    Member member = SecurityUtil.getLocalMember();
+    if (member == null) {
+      return AjaxResult.error(HttpStatus.UNAUTHORIZED, "请先登录后再上传视频");
+    }
     String ext = StorageKeyUtils.extOf(file.getOriginalFilename());
     if (!StorageKeyUtils.extAllowed(ext, storageProperties.getAllowedVideoExt())) {
       return AjaxResult.error("不支持的视频格式：" + ext + "，仅支持 "
@@ -164,10 +172,15 @@ public class H5CommonController {
 
   /**
    * 生成前端直传凭证（视频推荐走后端中转，本接口供后续大文件直传使用）。
+   * <p>鉴权：要求已登录会员（docs/20 §6.3 安全加固），未登录返回 401。
    */
   @GetMapping("/h5/file/uploadToken")
   public AjaxResult uploadToken(@RequestParam(required = false) String biz,
                                 @RequestParam(required = false) String ext) {
+    Member member = SecurityUtil.getLocalMember();
+    if (member == null) {
+      return AjaxResult.error(HttpStatus.UNAUTHORIZED, "请先登录后再获取上传凭证");
+    }
     String bizName = StringUtils.isBlank(biz) ? "video" : biz;
     String key = StorageKeyUtils.buildKey(bizName, StringUtils.isBlank(ext) ? "mp4" : ext);
     UploadToken token = storageRouter.getUploadToken(key, 3600);

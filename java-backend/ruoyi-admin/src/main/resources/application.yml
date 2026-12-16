@@ -49,10 +49,10 @@ spring:
   # 文件上传
   servlet:
      multipart:
-       # 单个文件大小
-       max-file-size:  10MB
-       # 设置总上传的文件大小
-       max-request-size:  20MB
+       # 单个文件大小（与 storage.maxVideoSizeMb=500MB 对齐，见 docs/20 §9.1）
+       max-file-size:  500MB
+       # 设置总上传的文件大小（须大于单文件上限，预留表单其它字段空间）
+       max-request-size:  510MB
   # 服务模块
   devtools:
     restart:

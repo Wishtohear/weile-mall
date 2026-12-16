@@ -37,11 +37,11 @@ export default {
     },
     maxSizeMb: {
       type: Number,
-      default: 200
+      default: 500
     },
     allowedExt: {
       type: String,
-      default: 'mp4/avi/mov/wmv/flv/mkv/webm'
+      default: 'mp4/mov/m4v'
     }
   },
   data() {
