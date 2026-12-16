@@ -1,0 +1,46 @@
+From 649f75ab79b2839196b473c0a12372a7e3fad9b3 Mon Sep 17 00:00:00 2001
+From: traeagent <traeagent@users.noreply.github.com>
+Date: Thu, 17 Dec 2026 01:37:20 +0800
+Subject: [PATCH 2/3] =?UTF-8?q?fix(uniapp):=20=E8=A7=86=E9=A2=91=E7=82=B9?=
+ =?UTF-8?q?=E8=B5=9E/=E6=94=B6=E8=97=8F=E6=9C=AA=E7=99=BB=E5=BD=95?=
+ =?UTF-8?q?=E5=85=88=E5=BC=95=E5=AF=BC=E7=99=BB=E5=BD=95=EF=BC=8C=E9=81=BF?=
+ =?UTF-8?q?=E5=85=8D=E8=AF=AF=E6=8A=A5=E6=93=8D=E4=BD=9C=E5=A4=B1=E8=B4=A5?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+---
+ uniapp-mall/src/pages/case/detail.vue | 10 ++++++++++
+ 1 file changed, 10 insertions(+)
+
+diff --git a/uniapp-mall/src/pages/case/detail.vue b/uniapp-mall/src/pages/case/detail.vue
+index 2f434ae..7d06eba 100644
+--- a/uniapp-mall/src/pages/case/detail.vue
++++ b/uniapp-mall/src/pages/case/detail.vue
+@@ -335,6 +335,11 @@
+ 
+   async function onLike() {
+     if (!state.video) return;
++    // 未登录时请求拦截器会直接 reject，继续走 catch 会误报「点赞失败」，这里先引导登录
++    if (!sheep.$store('user').isLogin) {
++      showAuthModal('wechatMiniLogin');
++      return;
++    }
+     try {
+       const res = await sheep.$api.video.interaction(state.id, 1);
+       const { ok, data, msg } = sheep.$helper.unwrap(res);
+@@ -354,6 +359,11 @@
+ 
+   async function onCollect() {
+     if (!state.video) return;
++    // 未登录先引导登录，避免请求被拦截后误报「收藏失败」
++    if (!sheep.$store('user').isLogin) {
++      showAuthModal('wechatMiniLogin');
++      return;
++    }
+     // 收藏视频：needVip=1 且未收藏时，先校验是否为会员，非会员给权益提示
+     if (state.video.needVip === 1 && !state.video.collected) {
+       const isMember = await checkMemberIdentity();
+-- 
+2.47.3
+

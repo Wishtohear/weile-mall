@@ -1,0 +1,54 @@
+From b7d2dea4d3f6126f1b982e1d10811361311680fa Mon Sep 17 00:00:00 2001
+From: traeagent <traeagent@users.noreply.github.com>
+Date: Thu, 17 Dec 2026 01:37:20 +0800
+Subject: [PATCH 3/3] =?UTF-8?q?fix(uniapp):=20=E6=88=91=E7=9A=84=E9=A1=B5?=
+ =?UTF-8?q?=E8=81=94=E7=B3=BB=E6=96=B9=E5=BC=8F=E5=8A=A0=E8=BD=BD=E5=A4=B1?=
+ =?UTF-8?q?=E8=B4=A5=E4=B8=8D=E5=86=8D=E9=9D=99=E9=BB=98=EF=BC=8C=E6=94=B9?=
+ =?UTF-8?q?=E4=B8=BA=E4=B8=80=E6=AC=A1=E6=80=A7=E6=8F=90=E7=A4=BA?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+---
+ uniapp-mall/src/pages/index/user.vue | 17 ++++++++++++++++-
+ 1 file changed, 16 insertions(+), 1 deletion(-)
+
+diff --git a/uniapp-mall/src/pages/index/user.vue b/uniapp-mall/src/pages/index/user.vue
+index 55f2668..9823a67 100644
+--- a/uniapp-mall/src/pages/index/user.vue
++++ b/uniapp-mall/src/pages/index/user.vue
+@@ -168,15 +168,30 @@
+     return Number.isInteger(n) ? String(n) : n.toFixed(2);
+   }
+ 
++  let contactErrorTipShown = false;
++
++  function notifyContactError() {
++    // 一次性提示：避免每次 onShow 重复弹 toast
++    if (contactErrorTipShown) return;
++    contactErrorTipShown = true;
++    sheep.$helper.toast('联系方式加载失败，请下拉刷新重试');
++  }
++
+   async function loadCompanyCard() {
+     try {
+       const res = await sheep.$api.data.getSysConfig({ configKey: 'mall.companyCard' });
++      // 网络异常时请求库返回 false（不抛错），需显式识别，避免静默失败
++      if (res === false) {
++        notifyContactError();
++        return;
++      }
+       const { ok, data } = sheep.$helper.unwrap(res);
+       if (ok && data) {
+         state.companyCard = JSON.parse(data);
+       }
+     } catch (e) {
+-      // 忽略
++      // code !== 200 时响应拦截器已提示（reject 值为字符串），此处只处理其余异常
++      if (typeof e !== 'string') notifyContactError();
+     }
+   }
+ 
+-- 
+2.47.3
+
