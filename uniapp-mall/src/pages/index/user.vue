@@ -168,15 +168,30 @@
     return Number.isInteger(n) ? String(n) : n.toFixed(2);
   }
 
+  let contactErrorTipShown = false;
+
+  function notifyContactError() {
+    // 一次性提示：避免每次 onShow 重复弹 toast
+    if (contactErrorTipShown) return;
+    contactErrorTipShown = true;
+    sheep.$helper.toast('联系方式加载失败，请下拉刷新重试');
+  }
+
   async function loadCompanyCard() {
     try {
       const res = await sheep.$api.data.getSysConfig({ configKey: 'mall.companyCard' });
+      // 网络异常时请求库返回 false（不抛错），需显式识别，避免静默失败
+      if (res === false) {
+        notifyContactError();
+        return;
+      }
       const { ok, data } = sheep.$helper.unwrap(res);
       if (ok && data) {
         state.companyCard = JSON.parse(data);
       }
     } catch (e) {
-      // 忽略
+      // code !== 200 时响应拦截器已提示（reject 值为字符串），此处只处理其余异常
+      if (typeof e !== 'string') notifyContactError();
     }
   }
 
