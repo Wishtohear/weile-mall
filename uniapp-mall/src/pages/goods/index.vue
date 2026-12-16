@@ -96,7 +96,7 @@
           </view>
         </view>
 
-        <!-- 6. 右侧浮动按钮组（预约 / 客服 / 电话 / 分享） -->
+        <!-- 6. 右侧浮动按钮组（预约 / 客服 / 电话 / 更多，参考 S11） -->
         <view class="float-tools">
           <view class="float-btn wl-tap" @tap="goAppointment">
             <text class="cicon-order-o"></text>
@@ -110,12 +110,9 @@
             <text class="cicon-phone"></text>
             <text class="float-text">电话</text>
           </view>
-          <view class="float-btn wl-tap" @tap="onShare">
-            <text class="cicon-share"></text>
-            <text class="float-text">分享</text>
-          </view>
-          <view class="float-btn float-home wl-tap" @tap="goHome">
-            <text class="float-text">首页</text>
+          <view class="float-btn wl-tap" @tap="state.showMore = true">
+            <text class="cicon-more"></text>
+            <text class="float-text">更多</text>
           </view>
         </view>
 
@@ -138,6 +135,20 @@
             <button class="ss-reset-button contact-pop-btn ui-BG-Main" @tap="copyContact">
               复制
             </button>
+          </view>
+        </su-popup>
+
+        <!-- 更多操作（docs/18 D6：截图不可辨，暂定把「分享 + 首页」收进半屏弹层） -->
+        <su-popup :show="state.showMore" round="10" @close="state.showMore = false">
+          <view class="more-pop">
+            <view class="more-item wl-tap" @tap="onShareFromMore">
+              <text class="cicon-share more-icon"></text>
+              <text class="more-text">分享给好友</text>
+            </view>
+            <view class="more-item wl-tap" @tap="goHomeFromMore">
+              <text class="cicon-home-o more-icon"></text>
+              <text class="more-text">返回首页</text>
+            </view>
           </view>
         </su-popup>
       </block>
@@ -176,6 +187,7 @@
     goodsSwiper: [],
     selectedSkuPrice: {},
     showContact: false,
+    showMore: false,
     contactTitle: '',
     contactValue: '',
     companyCard: {},
@@ -301,6 +313,17 @@
 
   function goHome() {
     sheep.$router.go('/pages/index/index');
+  }
+
+  // 更多弹层内的动作：先关弹层再执行，避免弹层盖住分享海报
+  function onShareFromMore() {
+    state.showMore = false;
+    onShare();
+  }
+
+  function goHomeFromMore() {
+    state.showMore = false;
+    goHome();
   }
 
   async function loadCompanyCard() {
@@ -565,10 +588,29 @@
     }
   }
 
-  .float-home {
-    background-color: var(--ui-BG-Main);
-    border-color: var(--ui-BG-Main);
-    color: #ffffff;
+  /* 更多弹层（分享 / 返回首页） */
+  .more-pop {
+    padding: 20rpx 0 40rpx;
+  }
+
+  .more-item {
+    display: flex;
+    align-items: center;
+    padding: 32rpx 40rpx;
+    color: var(--ui-TC-1);
+
+    & + .more-item {
+      border-top: 1rpx solid var(--ui-Line);
+    }
+  }
+
+  .more-icon {
+    font-size: 40rpx;
+    margin-right: 24rpx;
+  }
+
+  .more-text {
+    font-size: 30rpx;
   }
 
   /* 联系号码弹窗 */
