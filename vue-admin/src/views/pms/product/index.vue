@@ -6,6 +6,12 @@
           <DictRadio v-model="queryParams.publishStatus" @change="handleQuery" size="small"
                      :radioData="dict.type.pms_publish_status" :showAll="'all'"/>
         </el-form-item>
+        <el-form-item label="产品类型" prop="productType">
+          <el-select v-model="queryParams.productType" clearable placeholder="全部" size="small" @change="handleQuery">
+            <el-option :value="1" label="商品"/>
+            <el-option :value="2" label="产品介绍"/>
+          </el-select>
+        </el-form-item>
         <el-form-item label="名称" prop="name">
           <el-input
             v-model="queryParams.nameLike"
@@ -72,6 +78,13 @@
           <template slot-scope="{ row }">
             <div>名称：{{ row.name }}</div>
             <div v-if="row.outProductId">编码：{{ row.outProductId }}</div>
+          </template>
+        </el-table-column>
+        <el-table-column label="类型" width="100" align="center">
+          <template slot-scope="{ row }">
+            <el-tag size="small" :type="row.productType === 2 ? 'warning' : ''">
+              {{ row.productType === 2 ? '产品介绍' : '商品' }}
+            </el-tag>
           </template>
         </el-table-column>
         <el-table-column label="品牌/分类" prop="brandName">
@@ -172,6 +185,7 @@ export default {
         detailMobileHtml: null,
         brandName: null,
         productCategoryName: null,
+        productType: null,
       },
     };
   },
