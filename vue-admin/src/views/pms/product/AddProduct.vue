@@ -198,6 +198,9 @@
         </div>
         <el-form-item label="详情视频" prop="videoUrl">
           <video-upload v-model="form.videoUrl"></video-upload>
+          <div class="text-gray fs12">
+            按 docs/20 推荐：本期不做转码与自动截帧，请上传标准 MP4（H.264），并单独上传视频封面
+          </div>
         </el-form-item>
         <el-form-item label="视频封面" prop="videoCover">
           <oss-image-upload v-model="form.videoCover" :limit="1"></oss-image-upload>
