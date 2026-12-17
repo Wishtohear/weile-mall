@@ -22,11 +22,13 @@ import com.ruoyi.common.utils.OssUtils;
 import com.ruoyi.system.service.ISysConfigService;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.util.*;
+import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 
 @RestController
@@ -39,6 +41,12 @@ public class H5CommonController {
   private StorageRouter storageRouter;
   @Autowired
   private StorageProperties storageProperties;
+  @Autowired
+  private RedisTemplate redisTemplate;
+
+  /** 视频上传频率限制（docs/20 §9.3「建议增加登录校验与频率限制」；文档未给数值，暂定单会员 10 次/分钟） */
+  private static final int UPLOAD_LIMIT_PER_MINUTE = 10;
+  private static final String UPLOAD_LIMIT_KEY = "h5:upload:rate:";
   @Autowired
   private AddressMapper addressMapper;
   @Autowired
@@ -149,6 +157,10 @@ public class H5CommonController {
    */
   @PostMapping("/h5/file/uploadVideo")
   public AjaxResult uploadVideo(MultipartFile file) {
+    AjaxResult limitResult = checkUploadRateLimit();
+    if (limitResult != null) {
+      return limitResult;
+    }
     Member member = SecurityUtil.getLocalMember();
     if (member == null) {
       return AjaxResult.error(HttpStatus.UNAUTHORIZED, "请先登录后再上传视频");
@@ -177,6 +189,10 @@ public class H5CommonController {
   @GetMapping("/h5/file/uploadToken")
   public AjaxResult uploadToken(@RequestParam(required = false) String biz,
                                 @RequestParam(required = false) String ext) {
+    AjaxResult limitResult = checkUploadRateLimit();
+    if (limitResult != null) {
+      return limitResult;
+    }
     Member member = SecurityUtil.getLocalMember();
     if (member == null) {
       return AjaxResult.error(HttpStatus.UNAUTHORIZED, "请先登录后再获取上传凭证");
@@ -185,6 +201,27 @@ public class H5CommonController {
     String key = StorageKeyUtils.buildKey(bizName, StringUtils.isBlank(ext) ? "mp4" : ext);
     UploadToken token = storageRouter.getUploadToken(key, 3600);
     return AjaxResult.success(token);
+  }
+
+  /**
+   * 上传接口的登录态兜底 + 频率限制（按会员维度，60 秒窗口）。
+   *
+   * @return null 表示通过；非 null 为应直接返回的错误结果
+   */
+  private AjaxResult checkUploadRateLimit() {
+    Member member = SecurityUtil.getLocalMember();
+    if (member == null) {
+      return AjaxResult.error(HttpStatus.UNAUTHORIZED, "请先登录后再上传");
+    }
+    String key = UPLOAD_LIMIT_KEY + member.getId();
+    Long count = redisTemplate.opsForValue().increment(key, 1);
+    if (count != null && count == 1L) {
+      redisTemplate.expire(key, 60, TimeUnit.SECONDS);
+    }
+    if (count != null && count > UPLOAD_LIMIT_PER_MINUTE) {
+      return AjaxResult.error("上传过于频繁，请稍后再试（每分钟最多 " + UPLOAD_LIMIT_PER_MINUTE + " 次）");
+    }
+    return null;
   }
 
   @GetMapping("/no-auth/config/get")
