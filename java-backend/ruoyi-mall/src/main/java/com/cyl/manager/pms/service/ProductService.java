@@ -26,6 +26,8 @@ import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Service;
 import com.cyl.manager.pms.mapper.ProductMapper;
 import com.cyl.manager.pms.domain.entity.Product;
+import com.cyl.manager.pms.domain.entity.ProductCategory;
+import com.cyl.manager.pms.mapper.ProductCategoryMapper;
 import com.cyl.manager.pms.domain.query.ProductQuery;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -47,6 +49,8 @@ public class ProductService {
     private BrandMapper brandMapper;
     @Autowired
     private ProductParamMapper productParamMapper;
+    @Autowired
+    private ProductCategoryMapper productCategoryMapper;
     @Autowired
     private ProductConvert convert;
     @Autowired
@@ -136,6 +140,10 @@ public class ProductService {
 
         Product product = convert.vo2do(productVO);
         product.setCreateTime(LocalDateTime.now());
+        // Q3（docs/19 §6 暂定方案）：seriesId 未指定时按一级分类自动推导
+        if (product.getSeriesId() == null) {
+            product.setSeriesId(resolveSeriesId(product.getCategoryId()));
+        }
         List<Sku> skuList = productVO.getSkuList();
         productMapper.insert(product);
         if(skuList!=null){
@@ -157,13 +165,17 @@ public class ProductService {
     @Transactional
     public int update(ProductVO productVO) {
         Product dbProduct = productMapper.selectById(productVO.getId());
-        List<Long> idList = productVO.getSkuList().stream().filter(it -> it.getId() != null).map(it -> it.getId()).collect(Collectors.toList());
+        // Q1（docs/19 §2.4）：产品介绍（productType=2）不要求 SKU，null 统一按空列表处理
+        List<Sku> skuListInput = productVO.getSkuList() == null ? new ArrayList<>() : productVO.getSkuList();
+        List<Long> idList = skuListInput.stream().filter(it -> it.getId() != null).map(it -> it.getId()).collect(Collectors.toList());
         if (dbProduct == null) {
             return 0;
         }
         Long userId = SecurityUtils.getUserId();
         Product product = convert.vo2do(productVO);
-        List<Sku> skuList = productVO.getSkuList();
+        if (product.getSeriesId() == null) {
+            product.setSeriesId(resolveSeriesId(product.getCategoryId()));
+        }
         product.setUpdateBy(userId);
         product.setUpdateTime(LocalDateTime.now());
         productMapper.updateById(product);
@@ -172,7 +184,7 @@ public class ProductService {
         map.put("product_id", product.getId());
         Map<Long, Sku> skuMap = skuMapper.selectByMap(map).stream().collect(Collectors.toMap(it -> it.getId(), it -> it));
         //针对已有的进行编辑
-        List<Sku> updateList = productVO.getSkuList().stream().filter(it -> it.getId() != null).collect(Collectors.toList());
+        List<Sku> updateList = skuListInput.stream().filter(it -> it.getId() != null).collect(Collectors.toList());
         if (!CollectionUtil.isEmpty(updateList)) {
             log.info("共有{}个sku需要修改，{}，productId：{}",updateList.size(), JSONUtil.toJsonStr(updateList),productVO.getId());
             updateList.forEach(it->{
@@ -188,7 +200,7 @@ public class ProductService {
             });
         }
         //针对没有的进行新增
-        List<Sku> addList = productVO.getSkuList().stream().filter(it -> it.getId() == null).collect(Collectors.toList());
+        List<Sku> addList = skuListInput.stream().filter(it -> it.getId() == null).collect(Collectors.toList());
         if (!CollectionUtil.isEmpty(addList)) {
             log.info("共有{}个sku需要新增，{}，productId：{}",addList.size(), JSONUtil.toJsonStr(addList),productVO.getId());
             addList.forEach(sku -> {
@@ -204,6 +216,31 @@ public class ProductService {
             skuMapper.deleteBatchIds(deleteIds);
         }
         return 1;
+    }
+
+    /**
+     * 按分类向上回溯到一级分类 id（series_id 自动推导）。
+     *
+     * <p>依据 docs/19 Q3 暂定方案：seriesId 不强制手填，默认取所选分类的一级分类；
+     * 显式传入的值不覆盖。最多回溯 10 层，避免脏数据导致死循环。
+     */
+    private Long resolveSeriesId(Long categoryId) {
+        if (categoryId == null) {
+            return null;
+        }
+        Long currentId = categoryId;
+        for (int i = 0; i < 10; i++) {
+            ProductCategory category = productCategoryMapper.selectById(currentId);
+            if (category == null) {
+                return currentId;
+            }
+            Long parentId = category.getParentId();
+            if (parentId == null || parentId == 0L) {
+                return category.getId();
+            }
+            currentId = parentId;
+        }
+        return currentId;
     }
 
     /**

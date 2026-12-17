@@ -45,7 +45,7 @@
           </el-col>
           <el-col :span="8">
             <el-form-item label="所属系列" prop="seriesId">
-              <el-select v-model="form.seriesId" placeholder="请选择一级分类" clearable style="width: 100%">
+              <el-select v-model="form.seriesId" placeholder="留空则按一级分类自动推导" clearable style="width: 100%">
                 <el-option v-for="it in seriesOptions" :key="it.value" :label="it.label" :value="it.value"></el-option>
               </el-select>
             </el-form-item>
@@ -135,7 +135,7 @@
             <el-table-column label="销售价格" >
               <template v-slot="{ row,$index }">
                 <el-form-item
-                  :rules="{ required: true, message: '请填写价格', trigger: 'blur' }"
+                  :rules="{ required: form.productType !== 2, message: '请填写价格', trigger: 'blur' }"
                   :prop="'skuList['+$index+'].price'">
                   <el-input v-model="row.price"></el-input>
                 </el-form-item>
@@ -394,9 +394,12 @@ export default {
           if(this.form.categoryId && Array.isArray(this.form.categoryId)){
             this.form.categoryId = this.form.categoryId.pop()
           }
-          //商品价格没填时取sku的最低价
-          if (!this.form.price){
-            this.form.price = Math.min.apply(Math, this.form.skuList.map(it => it.price))
+          //商品价格没填时取sku的最低价；产品介绍（type=2）无支付，不强制价格
+          if (this.form.productType !== 2 && !this.form.price && this.form.skuList && this.form.skuList.length) {
+            const prices = this.form.skuList.map(it => Number(it.price)).filter(it => !Number.isNaN(it) && it > 0)
+            if (prices.length) {
+              this.form.price = Math.min.apply(Math, prices)
+            }
           }
           if (this.form.id != null) {
             updatePmsProduct(this.form).then(response => {
