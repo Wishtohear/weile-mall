@@ -6,8 +6,16 @@
     :onShareAppMessage="shareInfo"
   >
     <view class="case-page">
-      <!-- 顶部系列 tab 横滑（参考 S13/S14 只有系列，不含「全部」，默认选中第一个系列） -->
+      <!-- 顶部系列 tab 横滑（参考 S13/S14 只有系列；「全部」由 mall.caseAllTab 控制，缺配置默认隐藏，docs/18 D7） -->
       <scroll-view class="case-tabs" scroll-x :show-scrollbar="false">
+        <view
+          v-if="state.showAllTab"
+          class="case-tab"
+          :class="{ active: state.activeCategory === null }"
+          @tap="onCategory(null)"
+        >
+          全部
+        </view>
         <view
           v-for="it in state.categories"
           :key="it.id"
@@ -120,11 +128,15 @@
 
   const PAGE_SIZE = 10;
 
+  // 「全部」tab 开关配置键（docs/18 D7：保留入口 + 配置开关，缺配置默认隐藏）
+  const CASE_ALL_TAB_KEY = 'mall.caseAllTab';
+
   const state = reactive({
     loading: false,
     error: '',
     categories: [],
     activeCategory: null,
+    showAllTab: false,
     list: [],
     leftList: [],
     rightList: [],
@@ -145,6 +157,18 @@
       { type: 'user' },
     ),
   );
+
+  async function loadAllTabConfig() {
+    try {
+      const res = await sheep.$api.data.getSysConfig({ configKey: CASE_ALL_TAB_KEY });
+      const { ok, data } = sheep.$helper.unwrap(res);
+      const v = String(ok && data ? data : '').trim().toLowerCase();
+      state.showAllTab = v === '1' || v === 'true';
+    } catch (e) {
+      // 配置读取失败按未开启处理（默认隐藏）
+      state.showAllTab = false;
+    }
+  }
 
   async function loadCategories() {
     try {
@@ -244,6 +268,7 @@
   }
 
   onLoad(async () => {
+    await loadAllTabConfig();
     await loadCategories();
     reload();
   });
