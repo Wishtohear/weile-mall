@@ -9,6 +9,9 @@ import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.math.BigDecimal;
 import java.text.DecimalFormat;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
@@ -815,6 +818,16 @@ public class ExcelUtil<T>
 
                 // 用于读取对象中的属性
                 Object value = getTargetValue(vo, field, attr);
+                // LocalDateTime/LocalDate 先转 Date：否则下面 dateFormat 分支的 (Date) 强转会抛
+                // ClassCastException，被本方法 catch 吞掉后单元格变成空值（订单/售后等实体同受影响）
+                if (value instanceof LocalDateTime)
+                {
+                    value = Date.from(((LocalDateTime) value).atZone(ZoneId.systemDefault()).toInstant());
+                }
+                else if (value instanceof LocalDate)
+                {
+                    value = Date.from(((LocalDate) value).atStartOfDay(ZoneId.systemDefault()).toInstant());
+                }
                 String dateFormat = attr.dateFormat();
                 String readConverterExp = attr.readConverterExp();
                 String separator = attr.separator();

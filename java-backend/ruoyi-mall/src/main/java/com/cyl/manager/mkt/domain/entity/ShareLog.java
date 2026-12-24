@@ -53,7 +53,7 @@ public class ShareLog {
     @Excel(name = "注册会员ID")
     private Long openMemberId;
 
-    @Excel(name = "分享时间")
+    @Excel(name = "分享时间", dateFormat = "yyyy-MM-dd HH:mm:ss")
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
     private LocalDateTime createTime;
 }
