@@ -50,7 +50,7 @@ public class H5MemberInterceptor extends HandlerInterceptorAdapter {
     }
     LoginMember loginMember = tokenService.getLoginMember(request);
     if (loginMember == null) {
-      throw new ServiceException("获取用户ID异常", HttpStatus.UNAUTHORIZED);
+      throw new ServiceException(unauthorizedMsg(requestUri), HttpStatus.UNAUTHORIZED);
     }
     tokenService.verifyMemberToken(loginMember);
     //获取会员信息
@@ -64,6 +64,17 @@ public class H5MemberInterceptor extends HandlerInterceptorAdapter {
     return super.preHandle(request, response, handler);
   }
 
-
-
+  /**
+   * 未登录提示文案：上传类接口用业务化文案（docs/20 §6.3 要求「请先登录后再上传」），
+   * 其余 /h5 接口保持原有兜底文案，避免影响其它端已对齐的提示。
+   */
+  private String unauthorizedMsg(String requestUri) {
+    if (requestUri.startsWith("/h5/file/uploadVideo")) {
+      return "请先登录后再上传";
+    }
+    if (requestUri.startsWith("/h5/file/uploadToken")) {
+      return "请先登录后再获取上传凭证";
+    }
+    return "获取用户ID异常";
+  }
 }
