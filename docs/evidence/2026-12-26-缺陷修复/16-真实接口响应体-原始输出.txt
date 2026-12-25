@@ -1,0 +1,29 @@
+=== 生成时间: 2026-12-26 06:32:29 +08:00
+=== 目的: §3.7「真实接口」那一行的 6 个端点响应体实跑输出（原先只写「本轮实跑记录」，没有落盘）
+=== 后端: 本地 java -jar ruoyi-admin.jar（真实 dev 库）
+
+--- GET /no-auth/home/index -> HTTP 200
+    body: {"msg":"操作成功","code":200,"data":{"banners":[],"menus":[{"title":"视频案例","subTitle":"VIDEO CASE STUDIES","icon":"","url":"/pages/case/index","highlight":false},{"title":"产品中心","subTitle":"PRODUCT CENTER","icon":"","url":"/pages/product/index","highlight":false},{"title":"设计上门","subTitle":"IN HOME DESIGN SERVICES","icon":"","url":"/pages/appointment/index","highlight":false},{"title":"VR演示厅","subTitle":"VR SHOWROOM","icon":"","url":"/pages/vr/index","highlight":false}],"videoPromo":{"cover":"","videoUrl":"","url":""},"companyCard":{"brandLogo":"","brandName":"威勒","brandSub":"全空间·饰面系统","companyName":"","contactName":"","contactTitle":"","phone":"","entityName":"","wechat":"","latitude":0,"longitude":0,"address":""},"slogan":"同色·同纹·同质，空间饰面一体化","introVideo":{"cover":"","title":"威勒介绍","desc":"","url":""}}}
+    body 含 ruoyi|若依: False
+
+--- GET /no-auth/config/get?configKey=mall.companyCard -> HTTP 200
+    body: {"msg":"操作成功","code":200,"data":"{\"brandLogo\":\"\",\"brandName\":\"威勒\",\"brandSub\":\"全空间·饰面系统\",\"companyName\":\"\",\"contactName\":\"\",\"contactTitle\":\"\",\"phone\":\"\",\"entityName\":\"\",\"wechat\":\"\",\"latitude\":0,\"longitude\":0,\"address\":\"\"}"}
+    body 含 ruoyi|若依: False
+
+--- GET /no-auth/wechat/code -> HTTP 200
+    body: {"msg":"未配置微信小程序凭证，暂时无法生成二维码","code":500}
+    body 含 ruoyi|若依: False
+
+--- GET /no-auth/category/tree -> HTTP 200
+    body: []
+    body 含 ruoyi|若依: False
+
+--- POST /no-auth/product/list -> HTTP 200
+    body: {"content":[],"pageable":{"sort":{"unsorted":true,"sorted":false,"empty":true},"offset":0,"pageSize":20,"pageNumber":0,"paged":true,"unpaged":false},"totalElements":0,"totalPages":0,"last":true,"size":20,"number":0,"sort":{"unsorted":true,"sorted":false,"empty":true},"numberOfElements":0,"first":true,"empty":true}
+    body 含 ruoyi|若依: False
+
+--- POST /no-auth/video/list -> HTTP 200
+    body: {"content":[],"pageable":{"sort":{"unsorted":true,"sorted":false,"empty":true},"offset":0,"pageSize":20,"pageNumber":0,"paged":true,"unpaged":false},"totalElements":0,"totalPages":0,"last":true,"size":20,"number":0,"sort":{"unsorted":true,"sorted":false,"empty":true},"numberOfElements":0,"first":true,"empty":true}
+    body 含 ruoyi|若依: False
+
+=== 汇总：6 个端点响应体中 ruoyi|若依 命中 0 处 ===
