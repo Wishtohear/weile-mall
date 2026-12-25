@@ -252,7 +252,7 @@ export default {
   methods: {
     async confirmOk(success) {
       if (success) {
-        const res = await isStarRepo('zccbbg', 'RuoYi-Mall', this.userId, 'https://mall.ichengle.top/member/member', 'ruoyi-mall-商城', 'https://gitee.com/zccbbg/RuoYi-Mall')
+        const res = await isStarRepo('zccbbg', 'weile-mall', this.userId, 'https://mall.ichengle.top/member/member', '威勒商城', 'https://mall.ichengle.top')
         this.show = res;
         if (res) {
           this.getList();
