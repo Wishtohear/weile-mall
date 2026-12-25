@@ -152,9 +152,9 @@ public class ProductService {
                 sku.setProductId(product.getId());
                 sku.setCreateTime(LocalDateTime.now());
                 // D10：pms_sku.price 是 NOT NULL 且无默认值。
-                // 产品介绍（productType=2）无支付，页面允许价格留空，
-                // 这里统一兜底为 0，避免整单 INSERT 回滚（保存必然失败）。
-                normalizeSkuPrice(sku);
+                // 只有产品介绍（productType=2，无支付、页面允许价格留空）才兜底为 0，
+                // 避免整单 INSERT 回滚；普通可售商品空价格仍按必填报错。
+                normalizeSkuPrice(sku, product.getProductType());
                 skuMapper.insert(sku);
             });
         }
@@ -178,6 +178,8 @@ public class ProductService {
         }
         Long userId = SecurityUtils.getUserId();
         Product product = convert.vo2do(productVO);
+        // D10：SKU 价格兜底只对产品介绍生效，取提交的商品类型（未提交时回退库里的类型）
+        Integer productType = product.getProductType() != null ? product.getProductType() : dbProduct.getProductType();
         if (product.getSeriesId() == null) {
             product.setSeriesId(resolveSeriesId(product.getCategoryId()));
         }
@@ -197,7 +199,7 @@ public class ProductService {
                 sku.setUpdateBy(SecurityUtils.getUserId());
                 sku.setUpdateTime(LocalDateTime.now());
                 // D10：更新时同样兜底空价格（updateById 为全字段覆盖，空值会写成 NULL 触发非空约束）
-                normalizeSkuPrice(it);
+                normalizeSkuPrice(it, productType);
                 sku.setPrice(it.getPrice());
                 sku.setSpData(it.getSpData());
                 sku.setPic(it.getPic());
@@ -213,7 +215,7 @@ public class ProductService {
             addList.forEach(sku -> {
                 sku.setProductId(product.getId());
                 sku.setCreateTime(LocalDateTime.now());
-                normalizeSkuPrice(sku);
+                normalizeSkuPrice(sku, productType);
                 skuMapper.insert(sku);
             });
         }
@@ -227,19 +229,26 @@ public class ProductService {
     }
 
     /**
-     * SKU 价格兜底（D10）。
+     * SKU 价格兜底（D10，**仅限产品介绍**）。
      *
      * <p>{@code pms_sku.price} 是 NOT NULL 且无默认值。产品介绍（productType=2）无支付，
      * 管理端对该类型不校验价格，新增/编辑时价格可能为空；
      * MyBatis-Plus 会跳过 null 字段，INSERT 时数据库直接报
      * 「Field 'price' doesn't have a default value」→ 整个事务回滚 → 保存必然失败。
      *
-     * <p>这里统一把空价格兜底为 0（产品介绍语义上就是「无价」），不依赖改表。
+     * <p>因此**只有产品介绍**把空价格兜底为 0（语义上就是「无价」）；普通可售商品
+     * （productType=1）价格仍是必填，空价格不兜底、照旧由表单校验拦下，避免把「忘填价」
+     * 的商品静默存成 0 元。不依赖改表结构。
      *
-     * @param sku SKU
+     * @param sku         SKU
+     * @param productType 商品类型：1=商城商品，2=产品介绍
      */
-    private void normalizeSkuPrice(Sku sku) {
+    private void normalizeSkuPrice(Sku sku, Integer productType) {
         if (sku == null) {
+            return;
+        }
+        if (!Integer.valueOf(2).equals(productType)) {
+            // 可售商品：价格必填，不兜底
             return;
         }
         if (sku.getPrice() == null) {
