@@ -1,7 +1,7 @@
 <template>
   <div class="login">
     <el-form ref="loginForm" :model="loginForm" :rules="loginRules" class="login-form">
-      <h3 class="title">ruoyi-mall后台登录</h3>
+      <h3 class="title">威勒商城管理后台登录</h3>
       <el-form-item prop="username">
         <el-input
           v-model="loginForm.username"
@@ -135,10 +135,18 @@ export default {
   methods: {
     getCode() {
       getCodeImg().then(res => {
-        this.captchaEnabled = res.captchaEnabled === undefined ? true : res.captchaEnabled;
+        // D09：后端 /captchaImage 返回的开关字段是 captchaOnOff（CaptchaController:53），
+        // 这里原来只认 captchaEnabled → 永远取到 undefined → 验证码行恒渲染，
+        // 且 captchaOnOff=false 时 res.img 为空，拼出的 data URL 触发 ERR_INVALID_URL。
+        const on = res && res.captchaOnOff !== undefined
+          ? res.captchaOnOff
+          : (res && res.captchaEnabled !== undefined ? res.captchaEnabled : true);
+        this.captchaEnabled = !!on;
         if (this.captchaEnabled) {
           this.codeUrl = "data:image/gif;base64," + res.img;
           this.loginForm.uuid = res.uuid;
+        } else {
+          this.codeUrl = "";
         }
       });
     },

@@ -1,7 +1,7 @@
 <template>
   <div class="register">
     <el-form ref="registerForm" :model="registerForm" :rules="registerRules" class="register-form">
-      <h3 class="title">ruoyi-mall商城管理系统</h3>
+      <h3 class="title">威勒商城管理后台</h3>
       <el-form-item prop="username">
         <el-input v-model="registerForm.username" type="text" auto-complete="off" placeholder="账号">
           <svg-icon slot="prefix" icon-class="user" class="el-input__icon input-icon" />
@@ -113,10 +113,16 @@ export default {
   methods: {
     getCode() {
       getCodeImg().then(res => {
-        this.captchaEnabled = res.captchaEnabled === undefined ? true : res.captchaEnabled;
+        // D09：后端返回的是 captchaOnOff，兼容旧的 captchaEnabled 字段名。
+        const on = res && res.captchaOnOff !== undefined
+          ? res.captchaOnOff
+          : (res && res.captchaEnabled !== undefined ? res.captchaEnabled : true);
+        this.captchaEnabled = !!on;
         if (this.captchaEnabled) {
           this.codeUrl = "data:image/gif;base64," + res.img;
           this.registerForm.uuid = res.uuid;
+        } else {
+          this.codeUrl = "";
         }
       });
     },
