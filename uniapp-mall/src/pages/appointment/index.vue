@@ -6,8 +6,11 @@
     :bgStyle="{ color: '#ffffff' }"
   >
     <view class="appoint-page">
-      <!-- 表单卡片 -->
-      <view class="form-card wl-card">
+      <!-- 页内大标题（参考图 S18：居中灰绿色大标题） -->
+      <view class="page-title">预约申请</view>
+
+      <!-- 表单（参考图 S18：直接铺在页面背景上，无卡片边框，仅下划线分隔） -->
+      <view class="form-card">
         <view class="form-row">
           <text class="form-label">姓名</text>
           <input
@@ -75,6 +78,7 @@
     <!-- 省市区选择 -->
     <su-region-picker
       :show="state.showRegion"
+      :area-data="state.areaData"
       @cancel="state.showRegion = false"
       @confirm="onRegionConfirm"
     ></su-region-picker>
@@ -99,6 +103,8 @@
     submitting: false,
     showRegion: false,
     promoImage: '',
+    // 地区数据（D05）：直接把数据传给选择器，避免组件内部一次性快照拿到空值
+    areaData: [],
     form: {
       contactName: '',
       contactPhone: '',
@@ -126,11 +132,15 @@
 
   async function ensureAreaData() {
     const cached = uni.getStorageSync('areaData');
-    if (cached && cached.length) return true;
+    if (cached && cached.length) {
+      state.areaData = cached;
+      return true;
+    }
     try {
       const res = await sheep.$api.data.area();
       const { ok, data } = sheep.$helper.unwrap(res);
-      if (ok && Array.isArray(data)) {
+      if (ok && Array.isArray(data) && data.length) {
+        state.areaData = data;
         uni.setStorageSync('areaData', data);
         return true;
       }
@@ -237,8 +247,22 @@
     min-height: 100vh;
   }
 
+  /* 参考图 S18：居中灰绿色大标题 */
+  .page-title {
+    margin: 24rpx 0 40rpx;
+    text-align: center;
+    font-size: 43rpx;
+    font-weight: 600;
+    color: #8b9e8f;
+    line-height: 60rpx;
+  }
+
+  /* 参考图 S18：表单无卡片、无边框，仅行间下划线 */
   .form-card {
-    padding: 0 24rpx;
+    padding: 0;
+    background-color: transparent;
+    border: none;
+    border-radius: 0;
   }
 
   .form-row {
@@ -255,30 +279,36 @@
   .form-label {
     width: 120rpx;
     flex-shrink: 0;
-    font-size: 28rpx;
+    font-size: 23rpx;
+    font-weight: 400;
     color: var(--ui-TC);
   }
 
   .form-input {
     flex: 1;
-    font-size: 28rpx;
+    font-size: 26rpx;
     color: var(--ui-TC);
     height: 104rpx;
   }
 
   .form-placeholder {
     color: #cccccc;
-    font-size: 26rpx;
+    font-size: 23rpx;
   }
 
+  /* 参考图 S18：隐私说明居中 */
   .privacy-text {
     margin: 24rpx 8rpx;
     font-size: 22rpx;
-    color: var(--ui-TC-3);
+    color: #8b9e8f;
+    text-align: center;
   }
 
+  /* 参考图 S18：提交按钮居中、通栏约 49% */
   .submit-btn {
-    width: 100%;
+    display: block;
+    margin: 40rpx auto 0;
+    width: 49%;
     height: 88rpx;
     line-height: 88rpx;
     border-radius: $round-pill;

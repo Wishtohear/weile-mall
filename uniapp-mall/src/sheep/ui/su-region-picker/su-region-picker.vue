@@ -58,7 +58,7 @@
    * @event {Function} confirm 点击确定按钮，返回当前选择的值
    * @event {Function} cancel 点击取消按钮，返回当前选择的值
    */
-  import { computed, reactive } from 'vue';
+  import { computed, reactive, ref, watch } from 'vue';
   const props = defineProps({
     show: {
       type: Boolean,
@@ -84,8 +84,47 @@
       type: String,
       default: '确认',
     },
+    // 可选：父组件直接传入地区数据（响应式）。
+    // 不传时每次弹层打开都会重新从缓存读取，避免 setup 期一次性快照拿到空数据（D05）。
+    areaData: {
+      type: Array,
+      default: null,
+    },
   });
-  const areaData = uni.getStorageSync('areaData');
+
+  /**
+   * 地区数据（响应式）
+   * D05：原来这里是一次性快照 `uni.getStorageSync('areaData')`，
+   * 组件在预约页无条件渲染时快照早于数据下载完成 → 选择器永远是空列，
+   * 且 areaData[0].children 抛 TypeError。现在改为「父组件传值优先 + 打开时重读缓存」。
+   */
+  const areaData = ref([]);
+
+  function loadAreaData() {
+    if (Array.isArray(props.areaData) && props.areaData.length) {
+      areaData.value = props.areaData;
+      return;
+    }
+    const cached = uni.getStorageSync('areaData');
+    areaData.value = Array.isArray(cached) ? cached : [];
+  }
+
+  watch(
+    () => props.show,
+    (val) => {
+      if (val) loadAreaData();
+    },
+    { immediate: true },
+  );
+
+  watch(
+    () => props.areaData,
+    (val) => {
+      if (Array.isArray(val) && val.length) {
+        areaData.value = val;
+      }
+    },
+  );
 
   const getSizeByNameLength = (name) => {
     let length = name.length;
@@ -102,13 +141,13 @@
   });
   const emits = defineEmits(['confirm', 'cancel', 'change']);
 
-  const provinceList = areaData;
+  const provinceList = computed(() => areaData.value);
 
   const cityList = computed(() => {
-    return areaData[state.currentIndex[0]].children;
+    return provinceList.value[state.currentIndex[0]]?.children || [];
   });
   const districtList = computed(() => {
-    return cityList.value[state.currentIndex[1]]?.children;
+    return cityList.value[state.currentIndex[1]]?.children || [];
   });
   // 标识滑动开始，只有微信小程序才有这样的事件
   const pickstart = () => {
@@ -155,9 +194,14 @@
     if (state.moving) return;
     // #endif
     let index = state.currentIndex;
-    let province = provinceList[index[0]];
+    let province = provinceList.value[index[0]];
     let city = cityList.value[index[1]];
     let district = districtList.value[index[2]];
+    if (!province || !city || !district) {
+      // 地区数据尚未加载完成时不允许提交空值（D05）
+      emits('cancel');
+      return;
+    }
     let result = {
       province_name: province.name,
       province_id: province.id,

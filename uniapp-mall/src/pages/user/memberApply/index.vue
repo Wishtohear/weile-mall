@@ -117,6 +117,7 @@
 
     <su-region-picker
       :show="state.showRegion"
+      :area-data="state.areaData"
       @cancel="state.showRegion = false"
       @confirm="onRegionConfirm"
     ></su-region-picker>
@@ -140,6 +141,8 @@
     submitting: false,
     showRegion: false,
     myList: [],
+    // 地区数据（D05）：直接把数据传给选择器，避免组件内部一次性快照拿到空值
+    areaData: [],
     form: {
       companyName: '',
       storeName: '',
@@ -183,11 +186,15 @@
 
   async function ensureAreaData() {
     const cached = uni.getStorageSync('areaData');
-    if (cached && cached.length) return true;
+    if (cached && cached.length) {
+      state.areaData = cached;
+      return true;
+    }
     try {
       const res = await sheep.$api.data.area();
       const { ok, data } = sheep.$helper.unwrap(res);
-      if (ok && Array.isArray(data)) {
+      if (ok && Array.isArray(data) && data.length) {
+        state.areaData = data;
         uni.setStorageSync('areaData', data);
         return true;
       }
