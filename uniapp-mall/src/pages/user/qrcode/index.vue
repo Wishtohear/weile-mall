@@ -59,9 +59,13 @@
       }
       if (data) {
         state.qrcode = data.startsWith('data:') ? data : 'data:image/png;base64,' + data;
+      } else {
+        // D08：服务端已给出明确原因（未配置微信小程序凭证），这里不渲染空的 img
+        state.error = '二维码获取失败：服务端未配置微信小程序凭证';
       }
     } catch (e) {
-      state.error = '二维码获取失败，请重试';
+      // 响应拦截器 reject 的是后端 msg（字符串），直接展示比通用文案更有指向性
+      state.error = (typeof e === 'string' && e) ? e : '二维码获取失败，请重试';
     } finally {
       state.loading = false;
     }

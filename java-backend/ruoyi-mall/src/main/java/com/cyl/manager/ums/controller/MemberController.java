@@ -20,6 +20,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
+import org.apache.commons.lang3.StringUtils;
 
 import java.util.List;
 /**
@@ -39,7 +40,13 @@ public class MemberController extends BaseController {
 
     @RequestMapping(path ={"/ums/member/wechat/code","/h5/member/wechat/code","/no-auth/wechat/code"},method=RequestMethod.GET)
     public AjaxResult getWechatCode(@RequestParam(required = false) String scene) {
-        return AjaxResult.successData(wechatAuthService.getQRCode(scene));
+        String qrCode = wechatAuthService.getQRCode(scene);
+        if (StringUtils.isEmpty(qrCode)) {
+            // D08：二维码依赖微信小程序凭证（appid/secret）与微信侧接口，
+            // 凭证未配置时属于外部边界，这里返回明确原因，而不是「成功但数据为空」。
+            return AjaxResult.error("未配置微信小程序凭证，暂时无法生成二维码");
+        }
+        return AjaxResult.successData(qrCode);
     }
 
     @PreAuthorize("@ss.hasPermi('ums:member:list')")

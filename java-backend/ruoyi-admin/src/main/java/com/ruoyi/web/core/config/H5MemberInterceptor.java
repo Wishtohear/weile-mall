@@ -28,7 +28,10 @@ public class H5MemberInterceptor extends HandlerInterceptorAdapter {
           "/h5/wechat/login",
           "/h5/account/login",
           "/h5/register",
-          "/h5/validate"
+          "/h5/validate",
+          // 省市区是公共基础数据（与会员无关），匿名预约流程需要用它选地区。
+          // 不加白名单时未登录请求返回 401 → 预约申请/会员申请的地区选择器点不动、表单无法提交（D05）。
+          "/h5/area"
   };
 
   @Override

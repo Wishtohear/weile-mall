@@ -214,6 +214,16 @@ public class H5MemberService {
                 QueryWrapper<MemberWechat> queryWrapper = new QueryWrapper();
                 queryWrapper.eq("member_id",member.getId());
                 MemberWechat memberWechat = memberWechatMapper.selectOne(queryWrapper);
+                // D04：老会员（账号密码注册 / 历史数据）可能没有微信绑定记录，
+                // selectOne 返回 null 时下面的 getRoutineOpenid()/getOpenid() 必然 NPE → 短信登录 500。
+                // 这里在缺失时补建一条绑定记录，而不是直接取空指针。
+                boolean needInsert = memberWechat == null;
+                if (needInsert){
+                    memberWechat = new MemberWechat();
+                    memberWechat.setMemberId(member.getId());
+                    memberWechat.setCreateTime(optDate);
+                    memberWechat.setCreateBy(member.getId());
+                }
                 Boolean update = false;
                 if (StringUtils.isNotEmpty(request.getMpOpenId()) && StringUtils.isEmpty(memberWechat.getRoutineOpenid())) {
                     memberWechat.setRoutineOpenid(request.getMpOpenId());
@@ -226,7 +236,11 @@ public class H5MemberService {
                     memberWechat.setRefreshToken(request.getAuthInfo().getRefresh_token());
                     update = true;
                 }
-                if (update){
+                if (needInsert){
+                    if (memberWechatMapper.insert(memberWechat) < 1){
+                        throw new RuntimeException("注册失败，请重试");
+                    }
+                } else if (update){
                     memberWechatMapper.updateById(memberWechat);
                 }
             }

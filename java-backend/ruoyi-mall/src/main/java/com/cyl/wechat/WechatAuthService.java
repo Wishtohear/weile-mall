@@ -83,6 +83,12 @@ public class WechatAuthService {
         } catch (Exception e) {
             log.error("get wechat code error",e);
         }
+        // D08：微信接口异常时 body 可能为 null，直接 Base64 编码会抛 NPE（接口 500），
+        // 而且会把空串写进缓存。这里直接返回 null，由 Controller 给出明确的凭证缺失提示。
+        if (string == null || string.length == 0) {
+            log.error("wechat code image is empty, 无法生成二维码");
+            return null;
+        }
         base64Str = Base64.getEncoder().encodeToString(string);
         redisService.setQrCode(base64Str, scene);
         log.info("wechat code:{}",base64Str);
