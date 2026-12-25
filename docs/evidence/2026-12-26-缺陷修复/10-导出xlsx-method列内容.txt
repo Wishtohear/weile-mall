@@ -1,0 +1,43 @@
+=== 导出文件: 5c512796-8a3f-4aea-9eea-03e8f77a10ee_操作日志.xlsx（服务端 C:/ruoyi/uploadPath/download/，管理端「导出」按钮生成的同一个文件）
+=== 生成时间: 2026-12-26 06:20:35 +08:00
+=== 提取方式: 解包 xlsx → xl/worksheets/sheet1.xml（method 列的内联字符串）
+
+--- method 列的全部取值 ---
+  SysOperlogController.export()
+  SysOperlogController.export()
+  SysOperlogController.export()
+  ProductController.remove()
+  ProductController.add()
+  ProductController.remove()
+  ProductController.add()
+  VrSceneController.remove()
+  VrSceneController.remove()
+  VrSceneController.remove()
+  VrSceneController.add()
+  VrSceneController.edit()
+  VrSceneController.edit()
+  VrSceneController.edit()
+  VrSceneController.add()
+  VrSceneController.add()
+  VrSceneController.add()
+  VrSceneController.add()
+  VrSceneController.add()
+  VrSceneController.add()
+  VideoCaseController.remove()
+  VideoCommentController.audit()
+  VideoCommentController.audit()
+  VideoCommentController.audit()
+  VideoCommentController.remove()
+  VideoCommentController.audit()
+  VideoCommentController.audit()
+  VideoCommentController.audit()
+  VideoCommentController.audit()
+  VideoCommentController.remove()
+
+--- 关键词命中统计 ---
+  全表 ruoyi/若依 命中: 0 处
+  全表 com.ruoyi. 命中: 0 处
+  method 列是否含包名（带 '.' 的全限定名）: 0 处
+
+--- 说明 ---
+  method 列只剩「类名.方法名()」（如 SysOperlogController.export()），包名（含框架包名）已不在导出文件里。

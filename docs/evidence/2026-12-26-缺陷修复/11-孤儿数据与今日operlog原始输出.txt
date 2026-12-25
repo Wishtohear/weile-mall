@@ -1,0 +1,96 @@
+=== 生成时间: 2026-12-26 06:21:51 +08:00
+=== 说明: 本轮复验数据 / 更早轮次遗留的孤儿数据 / 今日 operlog 的逐项原始输出
+
+--- [1] ums_member_logininfor 按 member_id 统计（实测口径）---
+===> SELECT member_id, COUNT(*) cnt, MIN(login_time) first_login, MAX(login_time) last_login FROM ums_member_logininfor GROUP BY member_id ORDER BY member_id
+member_id	cnt	first_login	last_login
+47	10	2026-12-14 22:53:05.0	2026-12-14 23:49:43.0
+49	1	2026-12-15 01:10:28.0	2026-12-15 01:10:28.0
+50	5	2026-12-15 01:24:51.0	2026-12-15 01:29:17.0
+51	3	2026-12-15 01:24:50.0	2026-12-15 01:26:00.0
+52	3	2026-12-15 02:36:25.0	2026-12-15 02:37:02.0
+54	1	2026-12-15 03:33:01.0	2026-12-15 03:33:01.0
+55	1	2026-12-15 03:33:14.0	2026-12-15 03:33:14.0
+56	1	2026-12-15 04:01:48.0	2026-12-15 04:01:48.0
+57	1	2026-12-15 10:57:10.0	2026-12-15 10:57:10.0
+58	1	2026-12-15 10:57:11.0	2026-12-15 10:57:11.0
+59	1	2026-12-15 10:57:23.0	2026-12-15 10:57:23.0
+60	1	2026-12-15 10:57:23.0	2026-12-15 10:57:23.0
+61	1	2026-12-15 11:10:08.0	2026-12-15 11:10:08.0
+62	1	2026-12-15 11:10:08.0	2026-12-15 11:10:08.0
+63	1	2026-12-15 11:10:20.0	2026-12-15 11:10:20.0
+64	1	2026-12-15 11:10:20.0	2026-12-15 11:10:20.0
+65	1	2026-12-15 11:26:58.0	2026-12-15 11:26:58.0
+66	1	2026-12-15 11:26:58.0	2026-12-15 11:26:58.0
+67	1	2026-12-15 11:26:57.0	2026-12-15 11:26:57.0
+68	1	2026-12-15 12:31:42.0	2026-12-15 12:31:42.0
+69	1	2026-12-15 12:31:43.0	2026-12-15 12:31:43.0
+70	1	2026-12-15 12:31:43.0	2026-12-15 12:31:43.0
+71	1	2026-12-15 12:31:43.0	2026-12-15 12:31:43.0
+72	1	2026-12-15 12:31:43.0	2026-12-15 12:31:43.0
+73	1	2026-12-15 16:38:27.0	2026-12-15 16:38:27.0
+74	1	2026-12-15 16:38:28.0	2026-12-15 16:38:28.0
+75	1	2026-12-15 16:43:07.0	2026-12-15 16:43:07.0
+76	1	2026-12-15 16:43:08.0	2026-12-15 16:43:08.0
+77	1	2026-12-15 16:43:07.0	2026-12-15 16:43:07.0
+78	1	2026-12-15 16:53:11.0	2026-12-15 16:53:11.0
+79	1	2026-12-15 16:53:12.0	2026-12-15 16:53:12.0
+-- rows=31
+
+--- [2] ums_member_logininfor 总量与本轮归属 ---
+===> SELECT COUNT(*) total_rows, SUM(CASE WHEN member_id=9901 THEN 1 ELSE 0 END) rows_of_9901, MIN(login_time) min_login, MAX(login_time) max_login FROM ums_member_logininfor
+total_rows	rows_of_9901	min_login	max_login
+48	0	2026-12-14 22:53:05.0	2026-12-15 16:53:12.0
+-- rows=1
+
+--- [3] pms_sku 孤儿行 399/400/401（更早轮次，未删）---
+===> SELECT id, product_id, price, stock, create_time FROM pms_sku WHERE id IN (399,400,401) ORDER BY id
+id	product_id	price	stock	create_time
+399	9003	100.00	10	2026-12-15 00:02:20.243
+400	9004	100.00	10	2026-12-15 20:06:31.314
+401	9005	100.00	10	2026-12-15 20:06:58.788
+-- rows=3
+
+--- [4] 2026-12-26 当天 sys_oper_log 现状 ---
+===> SELECT COUNT(*) rows_today, MAX(oper_id) max_oper_id FROM sys_oper_log WHERE oper_time >= '2026-12-26 00:00:00'
+rows_today	max_oper_id
+0	<NULL>
+-- rows=1
+===> SELECT MAX(oper_id) max_oper_id_in_db FROM sys_oper_log
+max_oper_id_in_db
+1342
+-- rows=1
+--- [5] 本轮复验产生的操作日志行（删除前整行落盘，oper_id >= 1339）---
+# 说明：dev 库时区为 SYSTEM(=UTC)，NOW() 比本地 +08:00 慢 8 小时，
+#       所以按 oper_time >= '2026-12-26 00:00:00' 查不到本地 05:41~06:20 写的行（DB 时间是 12-25 21:41~22:20）。
+# 这 4 行全部是本轮复验时点「操作日志 → 导出」按钮产生的（oper_url=/monitor/operlog/export，json_result 是导出的 xlsx 文件名），
+# 按第一轮口径属于复验残留 → 删除并用真实接口复核。
+===> SELECT oper_id, title, business_type, method, request_method, operator_type, oper_name, dept_name, oper_url, oper_ip, oper_location, oper_param, json_result, status, error_msg, oper_time FROM sys_oper_log WHERE oper_id >= 1339 ORDER BY oper_id
+oper_id	title	business_type	method	request_method	operator_type	oper_name	dept_name	oper_url	oper_ip	oper_location	oper_param	json_result	status	error_msg	oper_time
+1339	操作日志	5	SysOperlogController.export()	GET	1	admin	<NULL>	/monitor/operlog/export	127.0.0.1	内网IP	{}	{"msg":"2f046df8-54ff-4b06-b739-e9a47b194995_操作日志.xlsx","code":200}	0	<NULL>	2026-12-25 21:41:46.0
+1340	操作日志	5	SysOperlogController.export()	GET	1	admin	<NULL>	/monitor/operlog/export	127.0.0.1	内网IP	{}	{"msg":"1b3ff6ab-6bc6-4605-b0f4-c7f56f02b188_操作日志.xlsx","code":200}	0	<NULL>	2026-12-25 21:41:55.0
+1341	操作日志	5	SysOperlogController.export()	GET	1	admin	<NULL>	/monitor/operlog/export	127.0.0.1	内网IP	{}	{"msg":"0066dd39-3694-4a5f-964d-c23aff056156_操作日志.xlsx","code":200}	0	<NULL>	2026-12-25 21:42:12.0
+1342	操作日志	5	SysOperlogController.export()	GET	1	admin	<NULL>	/monitor/operlog/export	127.0.0.1	内网IP	{}	{"msg":"5c512796-8a3f-4aea-9eea-03e8f77a10ee_操作日志.xlsx","code":200}	0	<NULL>	2026-12-25 22:20:34.0
+-- rows=4
+
+--- [6] 删除后复核（库内 + 真实接口）---
+===> DELETE FROM sys_oper_log WHERE oper_id >= 1339
+-- affected=4
+===> SELECT COUNT(*) rows_ge_1339 FROM sys_oper_log WHERE oper_id >= 1339
+rows_ge_1339
+0
+-- rows=1
+真实接口 GET /monitor/operlog/list?pageNum=1&pageSize=5 -> total=87 / 本页 rows=5 / 最大 oper_id=1320
+（库里已无 >=1339 的行；接口返回里也不再出现本轮导出的那几行）
+--- [7] D10 直连校验产生的 2 行 operlog（删除前落盘）---
+===> SELECT oper_id, title, method, oper_url, oper_param, status, oper_time FROM sys_oper_log WHERE oper_param LIKE '%ATEST-FIX%' ORDER BY oper_id
+oper_id	title	method	oper_url	oper_param	status	oper_time
+1343	商品信息	ProductController.add()	/pms/product	{"skuList":[{"spData":"{\"颜色\":\"红\"}","stock":0}],"name":"ATEST-FIX直连校验-可售","sort":100,"productType":1,"publishStatus":0}	1	2026-12-25 22:22:36.0
+1344	商品信息	ProductController.add()	/pms/product	{"skuList":[{"spData":"{\"颜色\":\"红\"}","createBy":1,"productId":9904,"createTime":"2026-12-26 06:22:36","price":0,"id":9903,"stock":0}],"name":"ATEST-FIX直连校验-产品介绍","outProductId":"ATEST-FIX-003","sort":100,"productType":2,"publishStatus":0}	0	2026-12-25 22:22:36.0
+-- rows=2
+===> DELETE FROM sys_oper_log WHERE oper_param LIKE '%ATEST-FIX%'
+-- affected=2
+===> SELECT COUNT(*) remaining_atest_operlog FROM sys_oper_log WHERE oper_param LIKE '%ATEST-FIX%'
+remaining_atest_operlog
+0
+-- rows=1

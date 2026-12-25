@@ -1,0 +1,23 @@
+=== 来源: 后端启动日志（backend3.log / backend2.log）里的 Flyway 迁移记录
+=== 说明: backend-*.log 被 .gitignore 的 *.log 忽略、不在提交里，故把关键行摘到这里
+
+--- V38（第一次修复轮的后端启动，2026-12-26 05:40 前后）---
+[2026-12-26 05:40:24.907] [INFO ] [main] [org.flywaydb.core.internal.command.DbMigrate:49] []: Current version of schema `weile-mall`: 38
+[2026-12-26 05:40:24.953] [INFO ] [main] [org.flywaydb.core.internal.command.DbMigrate:49] []: Successfully applied 1 migration to schema `weile-mall` (execution time 00:00.053s)
+
+--- V39（本轮后端启动，2026-12-26 06:18）---
+[2026-12-26 06:18:06.930] [INFO ] [main] [org.flywaydb.core.internal.command.DbValidate:49] []: Successfully validated 39 migrations (execution time 00:00.096s)
+[2026-12-26 06:18:06.952] [INFO ] [main] [org.flywaydb.core.internal.command.DbMigrate:49] []: Current version of schema `weile-mall`: 39
+
+--- 库内 flyway_schema_history 最后 3 条 ---
+===> SELECT version, description, script, checksum, installed_on, success FROM flyway_schema_history ORDER BY installed_rank DESC LIMIT 3
+version	description	script	checksum	installed_on	success
+39	operlog method desensitize	V39__operlog_method_desensitize.sql	-1751174139	2026-12-25 21:40:25.0	true
+38	remove framework branding	V38__remove_framework_branding.sql	990833502	2026-12-25 19:59:44.0	true
+37	case all tab config	V37__case_all_tab_config.sql	-1344915113	2026-12-25 12:18:25.0	true
+-- rows=3
+--- V38 首次应用（第一次修复轮的后端启动 2026-12-26 03:59）---
+[2026-12-26 03:59:44.116] [INFO ] [main] [org.flywaydb.core.internal.command.DbValidate:49] []: Successfully validated 38 migrations (execution time 00:00.158s)
+[2026-12-26 03:59:44.134] [INFO ] [main] [org.flywaydb.core.internal.command.DbMigrate:49] []: Current version of schema `weile-mall`: 37
+[2026-12-26 03:59:44.154] [INFO ] [main] [org.flywaydb.core.internal.command.DbMigrate:49] []: Migrating schema `weile-mall` to version 38 - remove framework branding
+[2026-12-26 03:59:44.198] [INFO ] [main] [org.flywaydb.core.internal.command.DbMigrate:49] []: Successfully applied 1 migration to schema `weile-mall` (execution time 00:00.073s)

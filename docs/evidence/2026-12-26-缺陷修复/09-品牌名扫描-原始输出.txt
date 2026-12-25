@@ -1,0 +1,86 @@
+=== 扫描时间: 2026-12-26 06:20:13 +08:00
+=== 关键字: ruoyi | 若依（大小写不敏感）
+=== 计数口径: 命中数 = 文本里出现的次数（不是行数）；命中文件数 = 含命中的文件个数
+=== 排除: node_modules/、dist/、target/（构建产物单独扫）
+
+--- [1] vue-admin：src（会进界面的源码）] 命中 23 处 / 18 个文件 ---
+  .\vue-admin\src\main.js : 3 处
+  .\vue-admin\src\api\system\user.js : 1 处
+  .\vue-admin\src\assets\styles\ruoyi.scss : 1 处
+  .\vue-admin\src\components\RuoYi\Doc\index.vue : 3 处
+  .\vue-admin\src\components\RuoYi\Git\index.vue : 2 处
+  .\vue-admin\src\directive\dialog\drag.js : 1 处
+  .\vue-admin\src\directive\dialog\dragHeight.js : 1 处
+  .\vue-admin\src\directive\dialog\dragWidth.js : 1 处
+  .\vue-admin\src\directive\module\clipboard.js : 1 处
+  .\vue-admin\src\directive\permission\hasPermi.js : 1 处
+  .\vue-admin\src\directive\permission\hasRole.js : 1 处
+  .\vue-admin\src\plugins\download.js : 1 处
+  .\vue-admin\src\utils\index.js : 1 处
+  .\vue-admin\src\utils\request.js : 1 处
+  .\vue-admin\src\utils\ruoyi.js : 1 处
+  .\vue-admin\src\utils\dict\Dict.js : 1 处
+  .\vue-admin\src\utils\dict\DictMeta.js : 1 处
+  .\vue-admin\src\utils\dict\DictOptions.js : 1 处
+
+--- [2] vue-admin：src + vue.config.js + package.json（会进界面的源码与配置）] 命中 29 处 / 20 个文件 ---
+  .\vue-admin\src\main.js : 3 处
+  .\vue-admin\src\api\system\user.js : 1 处
+  .\vue-admin\src\assets\styles\ruoyi.scss : 1 处
+  .\vue-admin\src\components\RuoYi\Doc\index.vue : 3 处
+  .\vue-admin\src\components\RuoYi\Git\index.vue : 2 处
+  .\vue-admin\src\directive\dialog\drag.js : 1 处
+  .\vue-admin\src\directive\dialog\dragHeight.js : 1 处
+  .\vue-admin\src\directive\dialog\dragWidth.js : 1 处
+  .\vue-admin\src\directive\module\clipboard.js : 1 处
+  .\vue-admin\src\directive\permission\hasPermi.js : 1 处
+  .\vue-admin\src\directive\permission\hasRole.js : 1 处
+  .\vue-admin\src\plugins\download.js : 1 处
+  .\vue-admin\src\utils\index.js : 1 处
+  .\vue-admin\src\utils\request.js : 1 处
+  .\vue-admin\src\utils\ruoyi.js : 1 处
+  .\vue-admin\src\utils\dict\Dict.js : 1 处
+  .\vue-admin\src\utils\dict\DictMeta.js : 1 处
+  .\vue-admin\src\utils\dict\DictOptions.js : 1 处
+  .\vue-admin\vue.config.js : 4 处
+  .\vue-admin\package.json : 2 处
+
+--- [3] vue-admin：全仓（含 LICENSE / README / .env 等）] 命中 52 处 / 25 个文件 ---
+  .\vue-admin\.env.development : 1 处
+  .\vue-admin\.env.production : 1 处
+  .\vue-admin\.env.staging : 1 处
+  .\vue-admin\LICENSE : 11 处
+  .\vue-admin\package.json : 2 处
+  .\vue-admin\README.md : 9 处
+  .\vue-admin\vue.config.js : 4 处
+  .\vue-admin\src\main.js : 3 处
+  .\vue-admin\src\api\system\user.js : 1 处
+  .\vue-admin\src\assets\styles\ruoyi.scss : 1 处
+  .\vue-admin\src\components\RuoYi\Doc\index.vue : 3 处
+  .\vue-admin\src\components\RuoYi\Git\index.vue : 2 处
+  .\vue-admin\src\directive\dialog\drag.js : 1 处
+  .\vue-admin\src\directive\dialog\dragHeight.js : 1 处
+  .\vue-admin\src\directive\dialog\dragWidth.js : 1 处
+  .\vue-admin\src\directive\module\clipboard.js : 1 处
+  .\vue-admin\src\directive\permission\hasPermi.js : 1 处
+  .\vue-admin\src\directive\permission\hasRole.js : 1 处
+  .\vue-admin\src\plugins\download.js : 1 处
+  .\vue-admin\src\utils\index.js : 1 处
+  .\vue-admin\src\utils\request.js : 1 处
+  .\vue-admin\src\utils\ruoyi.js : 1 处
+  .\vue-admin\src\utils\dict\Dict.js : 1 处
+  .\vue-admin\src\utils\dict\DictMeta.js : 1 处
+  .\vue-admin\src\utils\dict\DictOptions.js : 1 处
+
+--- [4] uniapp-mall/src --- 命中 23 处 / 4 个文件 ---
+  .\uniapp-mall\src\sheep\components\s-coupon-card\s-coupon-card.vue : 4 处
+  .\uniapp-mall\src\sheep\components\s-order-card\s-order-card.vue : 5 处
+  .\uniapp-mall\src\sheep\components\s-user-card\s-user-card.vue : 1 处
+  .\uniapp-mall\src\sheep\store\app.js : 13 处
+
+--- [5] 管理端构建产物 dist（js/css/html 全量）--- 扫描文件数 151 / 命中 0 处 / 命中文件数 0
+  dist/index.html 的 <title>: 威勒商城管理后台
+
+  命中: index.a715a044.js : 13 处（全部为 OSS 图片 URL 路径，见 06 图面核查）
+  命中: pages-index-page.0d518894.js : 10 处（全部为 OSS 图片 URL 路径，见 06 图面核查）
+--- [6] 小程序构建产物 dist/build/h5（2026-12-26 06:18 重建后）--- 扫描文件数 211 / 命中 23 处 / 命中文件数 2
