@@ -1,0 +1,13 @@
+=== 生成时间: 2026-12-26 06:58:43 +08:00
+=== 目的: 修复后复跑根端点 GET /（ruoyi.name 由 RuoYi 改为 威勒商城）
+=== 改动: java-backend/ruoyi-admin/src/main/resources/application.yml 的 ruoyi.name: RuoYi -> 威勒商城
+--- 覆盖检查: 各 profile 的 yml（application.yml / application-dev.yml / application-druid.yml）里只有 application.yml:4 定义 ruoyi.name，dev 与 druid 未覆盖
+--- 代码依据: RuoYiConfig.getName() 仅被 SysIndexController.java:27 使用（全仓 grep 只有这一处）
+--- HTTP 状态码: 200
+--- 响应体完整内容:
+欢迎使用威勒商城后台管理框架，当前版本：v3.7.0，请通过前端地址访问。
+
+--- 命中判定:
+    响应体含 ruoyi|若依 : False
+    响应体含 RuoYi : False
+    响应体含 威勒商城 : True
