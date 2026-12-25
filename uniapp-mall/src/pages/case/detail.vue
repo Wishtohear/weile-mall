@@ -16,91 +16,121 @@
       />
     </view>
 
+    <!-- 全屏视频。
+         D01：video_url 为空时，uni-app H5 的 <video> 空 src 会中断整个渲染分支，
+         把同分支的互动栏 / 标题 / 简介 / 返回首页一起吞掉 → 整页黑屏且无法退出。
+         修法：① 有可播地址才渲染 <video>，空地址走降级视图；
+               ② 互动栏与底部文案移出本分支独立渲染，避免被 <video> 异常牵连。 -->
     <block v-else-if="state.video">
-      <!-- 全屏视频 -->
       <video
+        v-if="videoSrc"
         id="videoPlayer"
         class="video-player"
-        :src="state.video.videoUrlFull || state.video.videoUrl"
-        :poster="state.video.coverUrlFull || state.video.coverUrl"
+        :src="videoSrc"
+        :poster="posterSrc"
         :loop="true"
         :controls="false"
         :autoplay="true"
+        :show-play-btn="false"
+        :show-center-play-btn="false"
+        :show-progress="false"
+        :show-fullscreen-btn="false"
         object-fit="cover"
         @play="onPlay"
         @error="onVideoError"
       ></video>
 
-      <!-- 播放/暂停遮罩 -->
-      <view v-if="state.paused" class="video-center-play" @tap="togglePlay">
-        <text class="cicon-play-circle"></text>
-      </view>
-
-      <!-- 底部文案 + 渐变遮罩 -->
-      <view class="video-bottom" v-if="state.video.summary || state.video.title">
-        <view class="video-title" v-if="state.video.title">{{ state.video.title }}</view>
-        <view class="video-summary ss-line-3" v-if="state.video.summary">
-          {{ state.video.summary }}
-        </view>
-      </view>
-
-      <!-- 右侧互动栏 -->
-      <view class="video-tools">
-        <view class="tool-item wl-tap" @tap="onShare">
-          <text class="cicon-share"></text>
-          <text class="tool-text">分享</text>
-        </view>
-        <view class="tool-item wl-tap" :class="{ active: state.video.liked }" @tap="onLike">
-          <text class="cicon-thumb-up"></text>
-          <text class="tool-text">{{ state.video.likeCount || 0 }}</text>
-        </view>
-        <view class="tool-item wl-tap" :class="{ active: state.video.collected }" @tap="onCollect">
-          <text class="cicon-favorite"></text>
-          <text class="tool-text">{{ state.video.collectCount || 0 }}</text>
-        </view>
-        <view class="tool-item wl-tap" @tap="onDownload">
-          <text class="cicon-cloud-download"></text>
-          <text class="tool-text">{{ state.downloading ? '下载中' : '下载' }}</text>
-        </view>
-        <view class="tool-item wl-tap" @tap="onComment">
-          <text class="cicon-comment"></text>
-          <text class="tool-text">{{ state.video.commentCount > 0 ? state.video.commentCount : '评论' }}</text>
-        </view>
-        <view class="tool-item wl-tap" @tap="onWechat">
-          <text class="cicon-chat-bubble"></text>
-          <text class="tool-text">微信</text>
-        </view>
-        <view class="tool-item wl-tap" @tap="onPhone">
-          <text class="cicon-phone"></text>
-          <text class="tool-text">电话</text>
-        </view>
-        <view class="tool-item tool-home wl-tap" @tap="goHome">
-          <text class="tool-text">返回首页</text>
+      <!-- 无视频源降级：封面 + 提示 + 返回入口（不渲染空 src 的 <video>） -->
+      <view v-else class="video-fallback">
+        <image v-if="posterSrc" class="video-fallback-cover" :src="posterSrc" mode="aspectFill" />
+        <view class="video-fallback-inner">
+          <view class="video-fallback-title">视频暂未上传</view>
+          <view class="video-fallback-desc">
+            该案例的视频正在整理中，可先查看下方介绍，或返回首页浏览其它内容
+          </view>
+          <view class="video-fallback-btn wl-tap" @tap="goHome">返回首页</view>
         </view>
       </view>
     </block>
 
-    <!-- 微信/电话弹窗（号码复制） -->
-    <su-popup :show="state.showContact" round="10" @close="state.showContact = false">
+    <!-- 播放/暂停遮罩 -->
+    <view v-if="state.paused && videoSrc" class="video-center-play" @tap="togglePlay">
+      <text class="cicon-play-circle"></text>
+    </view>
+
+    <!-- 底部文案 + 渐变遮罩 -->
+    <view
+      class="video-bottom"
+      v-if="state.video && (state.video.summary || state.video.title)"
+    >
+      <view class="video-title" v-if="state.video.title">{{ state.video.title }}</view>
+      <view class="video-summary ss-line-3" v-if="state.video.summary">
+        {{ state.video.summary }}
+      </view>
+    </view>
+
+    <!-- 右侧互动栏（参考图为纯描边图标，无文字标签与计数） -->
+    <view class="video-tools" v-if="state.video">
+      <view class="tool-item wl-tap" @tap="onShare">
+        <text class="cicon-share"></text>
+      </view>
+      <view class="tool-item wl-tap" :class="{ active: state.video.liked }" @tap="onLike">
+        <text class="cicon-thumb-up"></text>
+      </view>
+      <view class="tool-item wl-tap" :class="{ active: state.video.collected }" @tap="onCollect">
+        <text class="cicon-favorite"></text>
+      </view>
+      <view class="tool-item wl-tap" :class="{ downloading: state.downloading }" @tap="onDownload">
+        <text class="cicon-cloud-download"></text>
+      </view>
+      <view class="tool-item wl-tap" @tap="onComment">
+        <text class="cicon-comment"></text>
+      </view>
+      <view class="tool-item wl-tap" @tap="onWechat">
+        <text class="cicon-chat-bubble"></text>
+      </view>
+      <view class="tool-item wl-tap" @tap="onPhone">
+        <text class="cicon-phone"></text>
+      </view>
+      <view class="tool-item tool-home wl-tap" @tap="goHome">
+        <text class="tool-text">返回</text>
+        <text class="tool-text">首页</text>
+      </view>
+    </view>
+
+    <!-- 微信/电话弹窗（号码复制）
+         参考图 S16：居中白色圆角卡、背景不压暗、「复制」为紧凑胶囊（非通栏） -->
+    <su-popup
+      :show="state.showContact"
+      type="center"
+      round="12"
+      backgroundColor="#ffffff"
+      maskBackgroundColor="rgba(0, 0, 0, 0)"
+      @close="state.showContact = false"
+    >
       <view class="contact-pop">
         <view class="contact-pop-title">{{ state.contactTitle }}</view>
         <view class="contact-pop-value">{{ state.contactValue }}</view>
-        <button class="ss-reset-button contact-pop-btn ui-BG-Main" @tap="copyContact">
-          复制
-        </button>
+        <button class="ss-reset-button contact-pop-btn" @tap="copyContact">复制</button>
       </view>
     </su-popup>
 
-    <!-- 会员权益弹窗（非会员点击下载/收藏） -->
-    <su-popup :show="state.showVipTip" round="10" @close="state.showVipTip = false">
+    <!-- 会员权益弹窗（非会员点击下载/收藏）
+         参考图 S17：居中深色卡、背景压暗、正文逐行居中、分隔线 + 无底色「确定」 -->
+    <su-popup
+      :show="state.showVipTip"
+      type="center"
+      round="12"
+      backgroundColor="#3d3d3d"
+      @close="state.showVipTip = false"
+    >
       <view class="vip-pop">
         <view class="vip-pop-title">提示</view>
         <view class="vip-pop-content">
-          会员可下载高清视频，且可获得抖音账号授权，会员可享受一整年的原创短视频更新服务哦。享受会员福利，联系我们，加入会员吧！
+          会员可下载高清视频，且可获得抖音账号授权。你可以发布在你的抖音上，不会判定为抄袭照搬、不会被限流、不会被投诉。会员可享受一整年的原创短视频更新服务哦。享受会员福利，联系我们，加入会员吧！
         </view>
-        <button class="ss-reset-button vip-pop-btn ui-BG-Main" @tap="state.showVipTip = false">
-          确定
-        </button>
+        <view class="vip-pop-divider"></view>
+        <view class="vip-pop-confirm wl-tap" @tap="state.showVipTip = false">确定</view>
       </view>
     </su-popup>
 
@@ -209,7 +239,7 @@
    *   - 微信/电话 → 号码复制弹窗（读 mall.companyCard）
    *   - 下载/收藏需会员（needVip=1）且非会员 → 会员权益弹窗；会员可下载并保存到相册
    */
-  import { reactive } from 'vue';
+  import { reactive, computed } from 'vue';
   import { onLoad, onShow } from '@dcloudio/uni-app';
   import sheep from '@/sheep';
   import { showShareModal, showAuthModal } from '@/sheep/hooks/useModal';
@@ -226,6 +256,22 @@
     contactTitle: '',
     contactValue: '',
     showVipTip: false,
+  });
+
+  /**
+   * 可播视频地址（D01）
+   * video_url / video_url_full 为空时**不渲染 <video>**：uni-app H5 的 <video> 空 src
+   * 会中断整个渲染分支，把互动栏、标题、返回入口一并吞掉 → 整页黑屏且无法退出。
+   */
+  const videoSrc = computed(() => {
+    if (!state.video) return '';
+    return state.video.videoUrlFull || state.video.videoUrl || '';
+  });
+
+  /** 封面图（无视频源时降级视图用） */
+  const posterSrc = computed(() => {
+    if (!state.video) return '';
+    return state.video.coverUrlFull || state.video.coverUrl || '';
   });
 
   /**
@@ -667,6 +713,62 @@
     z-index: 5;
   }
 
+  /* 无视频源降级视图（D01） */
+  .video-fallback {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    background-color: #101010;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .video-fallback-cover {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    width: 100%;
+    height: 100%;
+    opacity: 0.5;
+  }
+
+  .video-fallback-inner {
+    position: relative;
+    z-index: 2;
+    padding: 0 80rpx;
+    text-align: center;
+  }
+
+  .video-fallback-title {
+    font-size: 34rpx;
+    font-weight: 600;
+    color: #ffffff;
+    line-height: 48rpx;
+  }
+
+  .video-fallback-desc {
+    margin-top: 16rpx;
+    font-size: 26rpx;
+    color: rgba(255, 255, 255, 0.75);
+    line-height: 40rpx;
+  }
+
+  .video-fallback-btn {
+    display: inline-block;
+    margin-top: 48rpx;
+    padding: 16rpx 56rpx;
+    border-radius: $round-pill;
+    border: 1rpx solid rgba(255, 255, 255, 0.85);
+    color: #ffffff;
+    font-size: 28rpx;
+    line-height: 40rpx;
+  }
+
   /* 底部文案 + 渐变遮罩 */
   .video-bottom {
     position: absolute;
@@ -684,6 +786,8 @@
     color: #ffffff;
     line-height: 44rpx;
     margin-bottom: 12rpx;
+    /* 参考图 S15：标题水平居中 */
+    text-align: center;
   }
 
   .video-summary {
@@ -732,23 +836,29 @@
     }
   }
 
+  /* 参考图 S15：返回首页徽章为白色描边空心圆（两行文字「返回」「首页」） */
   .tool-home {
-    width: 100rpx;
-    height: 100rpx;
+    width: 104rpx;
+    height: 104rpx;
     border-radius: 50%;
-    background-color: $color-accent-tag;
+    background-color: transparent;
+    border: 1rpx solid rgba(255, 255, 255, 0.9);
     justify-content: center;
 
     .tool-text {
       margin-top: 0;
       font-size: 22rpx;
+      line-height: 30rpx;
     }
   }
 
   /* 弹窗 */
   .contact-pop {
+    width: 78vw;
     padding: 48rpx 40rpx 40rpx;
     text-align: center;
+    background-color: #ffffff;
+    border-radius: 12px;
   }
 
   .contact-pop-title {
@@ -763,34 +873,55 @@
     color: var(--ui-TC);
   }
 
-  .contact-pop-btn,
-  .vip-pop-btn {
+  /* 参考图 S16：「复制」为紧凑胶囊（约 27% 屏宽），非通栏 */
+  .contact-pop-btn {
+    display: inline-block;
     margin-top: 36rpx;
-    width: 100%;
-    height: 80rpx;
-    line-height: 80rpx;
+    width: 27vw;
+    min-width: 180rpx;
+    height: 72rpx;
+    line-height: 72rpx;
+    padding: 0;
     border-radius: $round-pill;
     font-size: 28rpx;
     color: #ffffff;
+    background-color: #8b9e8f;
   }
 
+  /* 参考图 S17：深色卡 + 居中文案 + 分隔线 + 无底色「确定」 */
   .vip-pop {
-    padding: 48rpx 40rpx 40rpx;
+    width: 85vw;
+    padding: 48rpx 40rpx 32rpx;
     text-align: center;
+    background-color: #3d3d3d;
+    border-radius: 12px;
   }
 
   .vip-pop-title {
     font-size: 32rpx;
     font-weight: 600;
-    color: var(--ui-TC);
+    color: #ffffff;
   }
 
   .vip-pop-content {
     margin-top: 20rpx;
     font-size: 26rpx;
-    color: var(--ui-TC-2);
+    color: rgba(255, 255, 255, 0.82);
     line-height: 40rpx;
-    text-align: left;
+    text-align: center;
+  }
+
+  .vip-pop-divider {
+    margin-top: 32rpx;
+    height: 1rpx;
+    background-color: rgba(255, 255, 255, 0.22);
+  }
+
+  .vip-pop-confirm {
+    margin-top: 20rpx;
+    font-size: 28rpx;
+    color: #9fb6c9;
+    line-height: 44rpx;
   }
 
   /* 评论弹层 */

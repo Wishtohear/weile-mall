@@ -68,9 +68,12 @@
               <view class="case-play">
                 <text class="cicon-play-arrow"></text>
               </view>
+            </view>
+            <!-- 参考 S13/S14：橙色「案例」角标在标题行右侧，不压封面 -->
+            <view class="case-title-row">
+              <view class="case-title ss-line-2">{{ it.title }}</view>
               <view class="case-badge">{{ it.tag || '案例' }}</view>
             </view>
-            <view class="case-title ss-line-2">{{ it.title }}</view>
           </view>
         </view>
         <view class="waterfall-col">
@@ -90,9 +93,12 @@
               <view class="case-play">
                 <text class="cicon-play-arrow"></text>
               </view>
+            </view>
+            <!-- 参考 S13/S14：橙色「案例」角标在标题行右侧，不压封面 -->
+            <view class="case-title-row">
+              <view class="case-title ss-line-2">{{ it.title }}</view>
               <view class="case-badge">{{ it.tag || '案例' }}</view>
             </view>
-            <view class="case-title ss-line-2">{{ it.title }}</view>
           </view>
         </view>
       </view>
@@ -384,10 +390,11 @@
     font-size: 24rpx;
   }
 
+  /* 参考 S13/S14：橙色「案例」角标在标题行右侧 */
   .case-badge {
-    position: absolute;
-    right: 12rpx;
-    bottom: 12rpx;
+    flex-shrink: 0;
+    margin-left: 12rpx;
+    margin-top: 16rpx;
     padding: 0 16rpx;
     height: 36rpx;
     line-height: 36rpx;
@@ -397,8 +404,16 @@
     font-size: 20rpx;
   }
 
+  .case-title-row {
+    display: flex;
+    align-items: flex-start;
+    padding: 0 16rpx 16rpx;
+  }
+
   .case-title {
-    padding: 16rpx;
+    flex: 1;
+    min-width: 0;
+    padding: 16rpx 0 0;
     font-size: 26rpx;
     color: var(--ui-TC);
     line-height: 38rpx;
