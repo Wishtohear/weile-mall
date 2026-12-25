@@ -1,0 +1,34 @@
+=== 扫描时间: 2026-12-26 06:49:54 +08:00
+=== 扫描范围: java-backend 下全部 .java（排除 target/），共 644 个文件
+=== 关键字: ruoyi | 若依（大小写不敏感）
+--- 总命中: 1674 处 / 433 个文件
+--- 命中位置分类（按行）:
+    字符串字面量 : 14 行
+    package/import : 1375 行
+    注释 : 232 行
+    类名/常量/其它 : 38 行
+--- 「字符串字面量」命中明细（逐行，共 14 行）:
+  .\java-backend\ruoyi-admin\src\main\java\com\ruoyi\web\controller\common\CaptchaController.java:40: @Value("${ruoyi.captchaType}")
+  .\java-backend\ruoyi-admin\src\main\java\com\ruoyi\web\controller\common\CodeController.java:18: @Value("${ruoyi.traceIdName}")
+  .\java-backend\ruoyi-admin\src\main\java\com\ruoyi\web\controller\system\SysIndexController.java:27: return StringUtils.format("欢迎使用{}后台管理框架，当前版本：v{}，请通过前端地址访问。", ruoyiConfig.getName(), ruoyiConfig.getVersion());
+  .\java-backend\ruoyi-admin\src\main\java\com\ruoyi\RuoYiApplication.java:17: scanBasePackages = {"com.ruoyi", "com.cyl"}
+  .\java-backend\ruoyi-admin\src\main\java\com\ruoyi\RuoYiApplication.java:25: System.out.println("(♥◠‿◠)ﾉﾞ  若依启动成功   ლ(´ڡ`ლ)ﾞ  \n" +
+  .\java-backend\ruoyi-common\src\main\java\com\ruoyi\common\config\RuoYiConfig.java:12: @ConfigurationProperties(prefix = "ruoyi")
+  .\java-backend\ruoyi-common\src\main\java\com\ruoyi\common\constant\Constants.java:262: public static final String[] JSON_WHITELIST_STR = { "org.springframework", "com.ruoyi","com.cyl" };
+  .\java-backend\ruoyi-framework\src\main\java\com\ruoyi\framework\aspectj\DataSourceAspect.java:30: @Pointcut("@annotation(com.ruoyi.common.annotation.DataSource)"
+  .\java-backend\ruoyi-framework\src\main\java\com\ruoyi\framework\aspectj\DataSourceAspect.java:31: + "|| @within(com.ruoyi.common.annotation.DataSource)")
+  .\java-backend\ruoyi-framework\src\main\java\com\ruoyi\framework\config\ApplicationConfig.java:20: @MapperScan({"com.ruoyi.**.mapper", "com.fjp.**.mapper", "com.cyl.**.mapper"})
+  .\java-backend\ruoyi-framework\src\main\java\com\ruoyi\framework\config\CaptchaConfig.java:66: properties.setProperty(KAPTCHA_TEXTPRODUCER_IMPL, "com.ruoyi.framework.config.KaptchaTextCreator");
+  .\java-backend\ruoyi-framework\src\main\java\com\ruoyi\framework\config\ResourcesConfig.java:34: .addResourceLocations("file:" + RuoYiConfig.getProfile() + "/")
+  .\java-backend\ruoyi-quartz\src\main\java\com\ruoyi\quartz\config\ScheduleConfig.java:28: prop.put("org.quartz.scheduler.instanceName", "RuoyiScheduler");
+  .\java-backend\ruoyi-quartz\src\main\java\com\ruoyi\quartz\config\ScheduleConfig.java:48: factory.setSchedulerName("RuoyiScheduler");
+
+--- 判定（逐类）:
+    1) package/import、类名/常量、注释：非界面可见，按约定不动。
+    2) 字符串字面量 14 行里，13 行是内部值（配置前缀 ruoyi.* / Spring 注解与切点 / Quartz 调度器名 / JSON 白名单 / 资源路径），不下发给前端。
+    3) 其中 1 行**会被用户看到**：SysIndexController 的根端点问候语，配置项 application.yml 的 uoyi.name: RuoYi 决定文本 ——
+       实跑 GET http://localhost:8080/ -> HTTP 200，body = 「欢迎使用RuoYi后台管理框架，当前版本：v3.7.0，请通过前端地址访问。」
+       本轮未改（application.yml 不在本轮授权改动范围），列入待用户决定项。
+    4) RuoYiApplication 的启动 banner「若依启动成功」只在服务端控制台，非界面，不改。
+
+--- 下发给前端的显示内容另有独立核对：16-真实接口响应体-原始输出.txt（6 个端点 0 命中）、12-全列框架名扫描-含longblob.txt（dev 库全列）。

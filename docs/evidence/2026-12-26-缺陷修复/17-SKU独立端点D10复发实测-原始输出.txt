@@ -1,0 +1,96 @@
+=== 生成时间: 2026-12-26 06:45:43 +08:00
+=== 目的: 实测 /pms/sku 独立端点（POST 新增 / PUT 修改）传空价格时，D10 是否复发
+=== 后端: 本地 java -jar ruoyi-admin.jar（真实 dev 库，修复前代码）
+
+--- [0] 准备：建一个可售商品（product_type=1）及其 SKU（price=100）---
+===> INSERT INTO pms_product (id, name, product_type, out_product_id, price, publish_status, sort, create_by, create_time) VALUES (9906, 'ATEST-FIX-SKU端点可售商品', 1, 'ATEST-FIX-SKU-001', 100, 1, 100, 1, NOW(3))
+-- affected=1
+===> INSERT INTO pms_sku (id, product_id, price, stock, sp_data, create_by, create_time) VALUES (9906, 9906, 100.00, 10, '{"颜色":"红"}', 1, NOW(3))
+-- affected=1
+===> SELECT p.id, p.name, p.product_type, s.id sku_id, s.price sku_price FROM pms_product p LEFT JOIN pms_sku s ON s.product_id=p.id WHERE p.id=9906
+id	name	product_type	sku_id	sku_price
+9906	ATEST-FIX-SKU端点可售商品	1	9906	100.00
+-- rows=1
+
+--- [1] POST /pms/sku（新增 SKU，空价格）---
+HTTP 200 body={"msg":"\r\n### Error updating database.  Cause: java.sql.SQLException: Field 'price' doesn't have a default value\r\n### The error may exist in com/cyl/manager/pms/mapper/SkuMapper.java (best guess)\r\n### The error may involve com.cyl.manager.pms.mapper.SkuMapper.insert-Inline\r\n### The error occurred while setting parameters\r\n### SQL: INSERT INTO pms_sku  ( product_id, out_sku_id,   sp_data, stock, create_by, create_time )  VALUES  ( ?, ?,   ?, ?, ?, ? )\r\n### Cause: java.sql.SQLException: Field 'price' doesn't have a default value\n; Field 'price' doesn't have a default value; nested exception is java.sql.SQLException: Field 'price' doesn't have a default value","code":500}
+===> SELECT id, product_id, price, stock, sp_data, out_sku_id FROM pms_sku WHERE product_id=9906 ORDER BY id
+id	product_id	price	stock	sp_data	out_sku_id
+9906	9906	100.00	10	{"颜色":"红"}	<NULL>
+-- rows=1
+
+--- [2] PUT /pms/sku（修改已有 SKU，price 传 null）---
+HTTP 200 body={"msg":"\r\n### Error updating database.  Cause: java.sql.SQLIntegrityConstraintViolationException: Column 'price' cannot be null\r\n### The error may exist in com/cyl/manager/pms/mapper/SkuMapper.java (best guess)\r\n### The error may involve com.cyl.manager.pms.mapper.SkuMapper.updateById-Inline\r\n### The error occurred while setting parameters\r\n### SQL: UPDATE pms_sku  SET product_id=?, out_sku_id=?, price=?, pic=?, sp_data=?, stock=?, create_by=?, create_time=?, update_by=?, update_time=?  WHERE id=?\r\n### Cause: java.sql.SQLIntegrityConstraintViolationException: Column 'price' cannot be null\n; Column 'price' cannot be null; nested exception is java.sql.SQLIntegrityConstraintViolationException: Column 'price' cannot be null","code":500}
+===> SELECT id, product_id, price, stock, sp_data FROM pms_sku WHERE product_id=9906 ORDER BY id
+id	product_id	price	stock	sp_data
+9906	9906	100.00	10	{"颜色":"红"}
+-- rows=1
+
+=== 修复后复测（2026-12-26 06:48 重新打包的后端，SkuService.applySkuPrice 已生效）===
+--- [3] POST /pms/sku（可售商品 product_type=1，空价格）→ 期望中文校验错误 ---
+HTTP 200 body={"msg":"商品规格的销售价格不能为空，请填写销售价格后再保存","code":500}
+===> SELECT id, product_id, price, stock, sp_data FROM pms_sku WHERE product_id=9906 ORDER BY id
+id	product_id	price	stock	sp_data
+9906	9906	100.00	10	{"颜色":"红"}
+-- rows=1
+
+--- [4] PUT /pms/sku（可售商品，空价格）→ 期望中文校验错误 ---
+HTTP 200 body={"msg":"商品规格的销售价格不能为空，请填写销售价格后再保存","code":500}
+===> SELECT id, product_id, price, stock, sp_data FROM pms_sku WHERE product_id=9906 ORDER BY id
+id	product_id	price	stock	sp_data
+9906	9906	100.00	10	{"颜色":"红"}
+-- rows=1
+
+--- [5] 产品介绍（product_type=2）走 SKU 端点：空价格应兜底为 0 而非报错 ---
+===> INSERT INTO pms_product (id, name, product_type, out_product_id, price, publish_status, sort, create_by, create_time) VALUES (9907, 'ATEST-FIX-SKU端点产品介绍', 2, 'ATEST-FIX-SKU-002', NULL, 1, 100, 1, NOW(3))
+-- affected=1
+POST /pms/sku (type=2, 空价) -> HTTP 200 body=1
+===> SELECT s.id, s.product_id, s.price, s.stock, s.sp_data, p.product_type, p.name FROM pms_sku s LEFT JOIN pms_product p ON p.id=s.product_id WHERE s.product_id=9907
+id	product_id	price	stock	sp_data	product_type	name
+9907	9907	0.00	10	{"颜色":"红"}	2	ATEST-FIX-SKU端点产品介绍
+-- rows=1
+
+--- [6] 删前整行（测试商品与 SKU）---
+===> SELECT p.id, p.name, p.product_type, p.out_product_id, p.price, p.publish_status, p.sort, p.create_by, p.create_time, s.id AS sku_id, s.product_id, s.price AS sku_price, s.stock, s.sp_data, s.out_sku_id, s.create_time AS sku_create_time FROM pms_product p LEFT JOIN pms_sku s ON s.product_id=p.id WHERE p.name LIKE 'ATEST-FIX-SKU端点%' ORDER BY p.id, s.id
+id	name	product_type	out_product_id	price	publish_status	sort	create_by	create_time	sku_id	product_id	sku_price	stock	sp_data	out_sku_id	sku_create_time
+9906	ATEST-FIX-SKU端点可售商品	1	ATEST-FIX-SKU-001	100.00	1	100	1	2026-12-25 22:45:44.91	9906	9906	100.00	10	{"颜色":"红"}	<NULL>	2026-12-25 22:45:45.204
+9907	ATEST-FIX-SKU端点产品介绍	2	ATEST-FIX-SKU-002	<NULL>	1	100	1	2026-12-25 22:48:40.345	9907	9907	0.00	10	{"颜色":"红"}	ATEST-FIX-SKU-INTRO	2026-12-26 06:48:39.648
+-- rows=2
+
+--- [7] 删除（SKU + 商品 + 本轮 operlog）---
+===> DELETE FROM pms_sku WHERE product_id IN (SELECT id FROM pms_product WHERE name LIKE 'ATEST-FIX-SKU端点%')
+-- affected=2
+===> DELETE FROM pms_product WHERE name LIKE 'ATEST-FIX-SKU端点%'
+-- affected=2
+===> DELETE FROM sys_oper_log WHERE oper_param LIKE '%ATEST-FIX-SKU%'
+-- affected=3
+===> SELECT (SELECT COUNT(*) FROM pms_product WHERE name LIKE 'ATEST-FIX-SKU端点%') products_left, (SELECT COUNT(*) FROM pms_sku WHERE product_id IN (9906,9907)) skus_left, (SELECT COUNT(*) FROM sys_oper_log WHERE oper_param LIKE '%ATEST-FIX-SKU%') operlog_left
+products_left	skus_left	operlog_left
+0	0	0
+-- rows=1
+
+--- [8] 真实接口复核（product/list / video/list / sku list）---
+POST /no-auth/product/list -> HTTP 200 body={"content":[],"pageable":{"sort":{"sorted":false,"unsorted":true,"empty":true},"pageNumber":0,"pageSize":20,"offset":0,"unpaged":false,"paged":true},"totalElements":0,"totalPages":0,"last":true,"sort":{"sorted":false,"unsorted":true,"empty":true},"numberOfElements":0,"first":true,"size":20,"number":0,"empty":true}
+POST /pms/sku/list -> HTTP 200 body={"content":[{"createBy":1,"createTime":"2026-12-15 00:02:20","updateBy":null,"updateTime":null,"id":399,"productId":9003,"outSkuId":null,"price":100.00,"pic":null,"spData":null,"stock":10},{"createBy":1,"createTime":"2026-12-15 20:06:31","updateBy":null,"updateTime":null,"id":400,"productId":9004,"outSkuId":null,"price":100.00,"pic":null,"spData":null,"stock":10},{"createBy":1,"createTime":"2026-12-15 20:06:58","updateBy":null,"updateTime":null,"id":401,"productId":9005,"outSkuId":null,"price":100.00,"pic":null,"spData":null,"stock":10}],"pageable":{"sort":{"sorted":false,"unsorted":true,"empty":true},"pageNumber":0,"pageSize":20,"offset":0,"unpaged":false,"paged":true},"totalElements":3,"totalPages":1,"last":true,"sort":{"sorted":false,"unsorted":true,"empty":true},"numberOfElements":3,"first":true,"size":20,"number":0,"empty":false}
+
+--- [9] 全库 ATEST 扫描（68 表 / 884 列，全部 data_type 含 longblob）---
+=== scan time: 2026-12-26 06:48:57 CST
+=== keyword: ATEST
+=== scope: every table / every column, all data_type from information_schema.columns
+=== tables scanned: 68
+=== columns scanned: 884
+=== data_type breakdown:
+     bigint : 249 columns
+     bit : 1 columns
+     char : 30 columns
+     date : 1 columns
+     datetime : 126 columns
+     decimal : 47 columns
+     int : 113 columns
+     longblob : 1 columns
+     smallint : 2 columns
+     text : 10 columns
+     timestamp : 4 columns
+     tinyint : 9 columns
+     varchar : 291 columns
+== TOTAL ATEST HITS = 0

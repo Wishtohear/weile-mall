@@ -1,9 +1,9 @@
-=== scan time: 2026-12-26 06:21:17 CST
+=== scan time: 2026-12-26 06:51:28 CST
 === keywords: ruoyi | RuoYi | ruoyi (case-insensitive)
 === scope: all tables / all columns (incl. longblob and other non-char columns)
 HIT  table=qrtz_locks  column=sched_name  type=varchar  rows=1
      sched_name=[RuoyiScheduler] lock_name=[TRIGGER_ACCESS] 
 HIT  table=sys_notice  column=notice_content  type=longblob  rows=1
      notice_id=[1] notice_title=[温馨提醒：2018-07-01 威勒商城新版本发布啦] notice_type=[2] notice_content=[[B@314c508a] status=[0] create_by=[1] create_time=[2022-06-17 17:20:29.0] update_by=[1] update_time=[2023-01-02 21:38:22.0] remark=[管理员] 
-=== columns scanned: char-like=40  other=844
+=== columns scanned: char-like=331  other=553
 == TOTAL BRAND HITS = 2
