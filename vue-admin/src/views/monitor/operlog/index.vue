@@ -160,7 +160,7 @@
             <el-form-item label="请求方式：">{{ form.requestMethod }}</el-form-item>
           </el-col>
           <el-col :span="24">
-            <el-form-item label="操作方法：">{{ form.method }}</el-form-item>
+            <el-form-item label="操作方法：">{{ displayMethod(form.method) }}</el-form-item>
           </el-col>
           <el-col :span="24">
             <el-form-item label="请求参数：">{{ form.operParam }}</el-form-item>
@@ -245,6 +245,18 @@ export default {
     // 操作日志类型字典翻译
     typeFormat(row, column) {
       return this.selectDictLabel(this.dict.type.sys_oper_type, row.businessType);
+    },
+    /**
+     * 「操作方法」脱敏：只保留「类名.方法名()」，去掉包名。
+     * 后端列表/导出接口已做同样处理，这里再兜一层，避免任何来源的原始值直接渲染到界面上。
+     */
+    displayMethod(method) {
+      if (!method) return '';
+      const lastDot = method.lastIndexOf('.');
+      if (lastDot < 0) return method;
+      const prevDot = method.lastIndexOf('.', lastDot - 1);
+      if (prevDot < 0) return method;
+      return method.substring(prevDot + 1);
     },
     /** 搜索按钮操作 */
     handleQuery() {
