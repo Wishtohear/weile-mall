@@ -38,4 +38,11 @@ export default {
       params: params || {},
       custom: { showLoading: false, showError: false },
     }),
+  // 场景详情（独立场景页，参考 S07）
+  scene: (id) =>
+    request({
+      url: '/no-auth/vr/scene/' + id,
+      method: 'GET',
+      custom: { showLoading: false, showError: false },
+    }),
 };

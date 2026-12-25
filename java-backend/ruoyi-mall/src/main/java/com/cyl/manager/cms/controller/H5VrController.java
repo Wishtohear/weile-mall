@@ -52,4 +52,12 @@ public class H5VrController {
                                                          Pageable page) {
         return ResponseEntity.ok(vrService.h5Scenes(query, page));
     }
+
+    /**
+     * 单个场景详情（小程序独立场景页，参考截图 S07）。
+     */
+    @GetMapping("/scene/{id}")
+    public ResponseEntity<VrSceneVO> scene(@PathVariable Long id) {
+        return ResponseEntity.ok(vrService.h5Scene(id));
+    }
 }

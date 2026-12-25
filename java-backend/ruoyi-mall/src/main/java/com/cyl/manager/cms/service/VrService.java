@@ -156,6 +156,23 @@ public class VrService {
         return selectScenePage(q, page);
     }
 
+    /**
+     * 单个场景详情（小程序独立场景页，参考截图 S07「带标题栏的场景加载页」）。
+     *
+     * <p>只返回已上架场景；不存在或未上架返回 null（前端走空态）。
+     */
+    public VrSceneVO h5Scene(Long id) {
+        if (id == null) {
+            return null;
+        }
+        VrScene scene = sceneMapper.selectById(id);
+        if (scene == null || !Integer.valueOf(1).equals(scene.getPublishStatus())) {
+            return null;
+        }
+        List<VrSceneVO> vos = toVos(Collections.singletonList(scene));
+        return vos.isEmpty() ? null : vos.get(0);
+    }
+
     // ==================================================================
     // 管理端
     // ==================================================================

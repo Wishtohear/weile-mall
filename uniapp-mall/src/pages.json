@@ -114,6 +114,19 @@
       }
     },
     {
+      "path": "pages/vr/scene",
+      "style": {
+        "navigationBarTitleText": "VR场景",
+        "navigationStyle": "custom"
+      },
+      "meta": {
+        "auth": false,
+        "sync": true,
+        "title": "VR场景",
+        "group": "内容"
+      }
+    },
+    {
       "path": "pages/product/index",
       "style": {
         "navigationBarTitleText": "产品中心"

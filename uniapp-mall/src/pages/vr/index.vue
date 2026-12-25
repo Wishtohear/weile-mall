@@ -7,6 +7,15 @@
     tabbar=""
   >
     <view class="vr-page" :class="isLandscape ? 'is-landscape' : 'is-portrait'">
+      <!-- D02：竖屏降级提示 + 横屏入口。
+           H5 没有微信小程序的系统级 pageOrientation=landscape 能力，
+           这里给出「尝试横屏」按钮（部分移动浏览器支持 Screen Orientation Lock），
+           不支持时明确提示手动旋转，避免出现点了没反应的按钮。 -->
+      <view v-if="!isLandscape" class="vr-rotate-hint">
+        <text class="vr-rotate-text">横屏体验更佳</text>
+        <view class="vr-rotate-btn wl-tap" @tap="tryLandscape">尝试横屏</view>
+      </view>
+
       <!-- 加载态 -->
       <view v-if="state.loading" class="vr-loading">
         <image
@@ -61,6 +70,13 @@
           </view>
         </view>
 
+        <!-- 参考 S04–S06：空间场景模式下画布左侧的红色手势点击提示 -->
+        <view v-if="state.mode === 2" class="vr-gesture">
+          <view class="vr-gesture-ring"></view>
+          <view class="vr-gesture-dot"></view>
+          <text class="vr-gesture-text">点击查看场景</text>
+        </view>
+
         <!-- 左侧竖排：花色模式为材质缩略图，空间模式为户型缩略图 -->
         <view class="vr-left">
           <scroll-view v-if="!state.leftCollapsed" class="vr-left-scroll" scroll-y :show-scrollbar="false">
@@ -113,7 +129,13 @@
         <!-- 底部筛选：一级维度 + 二级（花色模式为材质系列色卡，其余为取值） -->
         <view class="vr-bottom">
           <view v-if="!state.bottomCollapsed" class="vr-bottom-body">
-            <scroll-view class="vr-dim-row" scroll-x :show-scrollbar="false">
+            <!-- 花色模式：维度名行（参考 S03「花色 / 空间场景风格 / 风格 / …」） -->
+            <scroll-view
+              v-if="state.mode === 1"
+              class="vr-dim-row"
+              scroll-x
+              :show-scrollbar="false"
+            >
               <view
                 v-for="(dim, idx) in state.filters"
                 :key="dim.code"
@@ -140,20 +162,48 @@
               </view>
             </scroll-view>
 
+            <!-- 空间场景模式：每个维度一行取值（参考 S04/S05/S06「风格行 + 面积行」同屏） -->
+            <template v-if="state.mode === 2">
+              <scroll-view
+                v-for="dim in state.filters"
+                :key="dim.code"
+                class="vr-option-row"
+                scroll-x
+                :show-scrollbar="false"
+              >
+                <view
+                  class="vr-option"
+                  :class="{ active: !state.dimOptions[dim.code] }"
+                  @tap="onDimOptionTap(dim, null)"
+                >
+                  全部
+                </view>
+                <view
+                  v-for="opt in dim.options"
+                  :key="opt.value"
+                  class="vr-option"
+                  :class="{ active: state.dimOptions[dim.code] === opt.value }"
+                  @tap="onDimOptionTap(dim, opt)"
+                >
+                  {{ opt.label || opt.value }}
+                </view>
+              </scroll-view>
+            </template>
+
             <scroll-view
               v-else-if="activeDimOptions.length"
               class="vr-option-row"
               scroll-x
               :show-scrollbar="false"
             >
-              <view class="vr-option" :class="{ active: !state.activeOption }" @tap="onOptionTap(null)">
+              <view class="vr-option" :class="{ active: !activeDimOptionValue }" @tap="onOptionTap(null)">
                 全部
               </view>
               <view
                 v-for="opt in activeDimOptions"
                 :key="opt.value"
                 class="vr-option"
-                :class="{ active: state.activeOption === opt.value }"
+                :class="{ active: activeDimOptionValue === opt.value }"
                 @tap="onOptionTap(opt)"
               >
                 {{ opt.label || opt.value }}
@@ -169,6 +219,8 @@
         <!-- 右侧竖排：参考 S02/S04 为「Ai设计 / VR全景 / 返回首页」，
              Ai设计按 R8 不做，替换为「设计上门」跳预约页（docs/18 §4.5 #3） -->
         <view class="vr-right">
+          <!-- 参考 S03–S06 右侧竖排顶部的品牌角标（取应用配置里的商城名，不硬编码品牌） -->
+          <view v-if="brandName" class="vr-brand">{{ brandName }}</view>
           <template v-if="!state.rightCollapsed">
             <view class="vr-right-text-btn wl-tap" @tap="goAppointment">设计上门</view>
             <view class="vr-right-text-btn active wl-tap" @tap="onPano">VR全景</view>
@@ -252,6 +304,8 @@
     filters: [],
     activeDim: 0,
     activeOption: '',
+    // 各维度当前选中值（空间场景模式下风格/面积可同时生效，参考 S04/S05）
+    dimOptions: {},
     materials: [],
     spaces: [],
     scenes: [],
@@ -319,6 +373,17 @@
   const activeDimOptions = computed(() =>
     activeDim.value && Array.isArray(activeDim.value.options) ? activeDim.value.options : [],
   );
+  /** 当前维度已选中的取值（花色模式维度行 + 取值行） */
+  const activeDimOptionValue = computed(() => {
+    const dim = activeDim.value;
+    if (!dim) return '';
+    return state.dimOptions[dim.code] || '';
+  });
+  /** 品牌角标文案：取应用配置里的商城名，不硬编码品牌 */
+  const brandName = computed(() => {
+    const info = sheep.$store('app').info || {};
+    return info.name || '';
+  });
 
   const currentScene = computed(() => state.scenes[state.currentIndex] || null);
 
@@ -404,11 +469,13 @@
     const q = { mode: state.mode };
     if (state.mode === 1 && state.materialId) q.materialId = state.materialId;
     if (state.mode === 2 && state.spaceId) q.spaceId = state.spaceId;
-    const dim = activeDim.value;
-    if (dim && state.activeOption) {
-      const key = dimParamMap[dim.code];
-      if (key && key !== 'materialId') q[key] = state.activeOption;
-    }
+    // 各维度取值同时生效（空间场景模式下风格 + 面积，参考 S04/S05）
+    Object.keys(state.dimOptions || {}).forEach((code) => {
+      const value = state.dimOptions[code];
+      if (!value) return;
+      const key = dimParamMap[code];
+      if (key && key !== 'materialId') q[key] = value;
+    });
     return q;
   }
 
@@ -420,11 +487,13 @@
       state.filters = list.length ? normalizeFilters(list) : defaultFilters[state.mode];
       state.activeDim = 0;
       state.activeOption = '';
+      state.dimOptions = {};
     } catch (e) {
       // 维度加载失败不阻塞画布，用默认维度兜底
       state.filters = defaultFilters[state.mode];
       state.activeDim = 0;
       state.activeOption = '';
+      state.dimOptions = {};
     }
   }
 
@@ -479,6 +548,7 @@
     state.spaceId = null;
     state.activeDim = 0;
     state.activeOption = '';
+    state.dimOptions = {};
     await loadFilters();
     await loadScenes();
   }
@@ -500,7 +570,17 @@
   }
 
   async function onOptionTap(opt) {
+    const dim = activeDim.value;
+    if (!dim) return;
     state.activeOption = opt ? opt.value : '';
+    state.dimOptions[dim.code] = state.activeOption;
+    await loadScenes();
+  }
+
+  /** 空间场景模式：按维度单独取值（风格 / 面积可同时生效） */
+  async function onDimOptionTap(dim, opt) {
+    if (!dim) return;
+    state.dimOptions[dim.code] = opt ? opt.value : '';
     await loadScenes();
   }
 
@@ -515,8 +595,44 @@
   }
 
   function onCanvasTap() {
+    // 空间场景模式：进入独立场景页（参考 S07「带标题栏的场景加载页」）
+    const s = currentScene.value;
+    if (state.mode === 2 && s && s.id) {
+      sheep.$router.go('/pages/vr/scene', { id: s.id });
+      return;
+    }
     // 点击画布切换到下一张（与参考图沉浸浏览一致）
     if (state.scenes.length > 1) nextScene();
+  }
+
+  /**
+   * D02：竖屏降级的横屏入口。
+   * H5 端部分移动浏览器支持 Screen Orientation Lock；不支持时明确提示手动旋转，
+   * 不会出现「点了没反应」的死按钮（微信小程序端由 pages.json 的 pageOrientation=landscape 处理）。
+   */
+  function tryLandscape() {
+    // #ifdef H5
+    try {
+      const orientation = typeof window !== 'undefined' && window.screen ? window.screen.orientation : null;
+      if (orientation && typeof orientation.lock === 'function') {
+        orientation
+          .lock('landscape')
+          .then(() => {
+            sheep.$helper.toast('已切换到横屏');
+          })
+          .catch(() => {
+            sheep.$helper.toast('当前浏览器不支持自动横屏，请手动旋转手机');
+          });
+        return;
+      }
+    } catch (e) {
+      // 忽略，走下面的提示
+    }
+    sheep.$helper.toast('请手动旋转手机至横屏体验');
+    // #endif
+    // #ifndef H5
+    sheep.$helper.toast('请将手机旋转至横屏体验');
+    // #endif
   }
 
   // 参考截图未展示左右翻页箭头，改为左右滑动翻页（保留上一张/下一张能力）
@@ -663,8 +779,12 @@
     }
   }
 
-  onLoad(() => {
+  onLoad((options) => {
     syncOrientation();
+    // 深链直达：/pages/vr/index?mode=2 直接进入空间场景模式（参考 S04–S06）
+    if (options && String(options.mode) === '2') {
+      state.mode = 2;
+    }
     reloadAll();
     loadVrConfig();
   });
@@ -717,6 +837,8 @@
     --vr-tool-s: 34rpx;
     --vr-tool-f: 17rpx;
     --vr-bottom-offset: 12rpx;
+    /* 底部面板高度（维度行 + 第二行），计数用它避开重叠 */
+    --vr-bottom-h: 96rpx;
 
     position: relative;
     width: 100vw;
@@ -745,6 +867,7 @@
     --vr-tool-s: 76rpx;
     --vr-tool-f: 38rpx;
     --vr-bottom-offset: 24rpx;
+    --vr-bottom-h: 196rpx;
   }
 
   /* 加载态 */
@@ -985,16 +1108,112 @@
     white-space: nowrap;
   }
 
-  /* 左下角计数（截图无翻页箭头，改为左右滑动） */
+  /* 左下角计数（截图无翻页箭头，改为左右滑动）
+     抬到底部面板之上，避免与第二行系列色卡重叠（对比图 S03 差异点 7） */
   .vr-counter {
     position: absolute;
     left: calc(var(--vr-thumb) + var(--vr-edge) * 2);
-    bottom: 84rpx;
-    z-index: 20;
+    bottom: calc(var(--vr-bottom-h) + var(--vr-bottom-offset) + 10rpx);
+    z-index: 21;
     font-size: var(--vr-count-f);
     color: #ffffff;
     font-weight: 500;
     letter-spacing: 1rpx;
+  }
+
+  /* D02：竖屏降级的横屏提示条。
+     放在底部面板上方居中：放顶部会压住「花色选样/空间场景」模式切换按钮（实测点不到）。 */
+  .vr-rotate-hint {
+    position: absolute;
+    left: 50%;
+    bottom: calc(var(--vr-bottom-h) + var(--vr-bottom-offset) + 70rpx);
+    transform: translateX(-50%);
+    z-index: 30;
+    display: flex;
+    align-items: center;
+    padding: 6rpx 10rpx 6rpx 20rpx;
+    border-radius: 999rpx;
+    background: rgba(0, 0, 0, 0.55);
+  }
+
+  .vr-rotate-text {
+    color: #ffffff;
+    font-size: var(--vr-chip-f);
+    line-height: var(--vr-chip-h);
+  }
+
+  .vr-rotate-btn {
+    margin-left: 14rpx;
+    padding: 0 18rpx;
+    height: var(--vr-chip-h);
+    line-height: var(--vr-chip-h);
+    border-radius: 999rpx;
+    font-size: var(--vr-chip-f);
+    color: #ffffff;
+    background: rgba(255, 255, 255, 0.22);
+    border: 1rpx solid rgba(255, 255, 255, 0.45);
+  }
+
+  /* 参考 S03–S06：右侧竖排顶部品牌角标 */
+  .vr-brand {
+    margin-bottom: 10rpx;
+    padding: 0 4rpx;
+    font-size: calc(var(--vr-right-f) * 0.8);
+    line-height: 26rpx;
+    color: rgba(255, 255, 255, 0.85);
+    text-align: center;
+    white-space: nowrap;
+  }
+
+  /* 参考 S04–S06：空间场景模式下画布左侧的红色手势提示 */
+  .vr-gesture {
+    position: absolute;
+    left: calc(var(--vr-thumb) + var(--vr-edge) * 3);
+    top: 50%;
+    transform: translateY(-50%);
+    z-index: 22;
+    width: 72rpx;
+    height: 72rpx;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .vr-gesture-ring {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 72rpx;
+    height: 72rpx;
+    border-radius: 50%;
+    border: 2rpx solid rgba(255, 60, 60, 0.85);
+    animation: vr-gesture-pulse 1.6s ease-out infinite;
+  }
+
+  .vr-gesture-dot {
+    width: 24rpx;
+    height: 24rpx;
+    border-radius: 50%;
+    background: rgba(255, 60, 60, 0.9);
+  }
+
+  .vr-gesture-text {
+    position: absolute;
+    left: 84rpx;
+    white-space: nowrap;
+    color: rgba(255, 255, 255, 0.85);
+    font-size: var(--vr-chip-f);
+  }
+
+  @keyframes vr-gesture-pulse {
+    0% {
+      transform: scale(0.6);
+      opacity: 1;
+    }
+    100% {
+      transform: scale(1.4);
+      opacity: 0;
+    }
   }
 
   /* 底部筛选 */
@@ -1004,7 +1223,8 @@
     right: 0;
     bottom: 0;
     z-index: 20;
-    padding-bottom: var(--vr-bottom-offset);
+    /* 底部多留一点空白，避免第二行系列色卡被视口底边裁切（对比图 S03 差异点 7） */
+    padding-bottom: calc(var(--vr-bottom-offset) + 26rpx);
     background: linear-gradient(180deg, rgba(0, 0, 0, 0), rgba(0, 0, 0, 0.45));
   }
 
