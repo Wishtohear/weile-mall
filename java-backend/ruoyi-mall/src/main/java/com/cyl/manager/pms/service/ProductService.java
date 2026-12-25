@@ -1,6 +1,7 @@
 package com.cyl.manager.pms.service;
 
 import java.util.*;
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.stream.Collectors;
 
@@ -150,6 +151,10 @@ public class ProductService {
             skuList.forEach(sku -> {
                 sku.setProductId(product.getId());
                 sku.setCreateTime(LocalDateTime.now());
+                // D10：pms_sku.price 是 NOT NULL 且无默认值。
+                // 产品介绍（productType=2）无支付，页面允许价格留空，
+                // 这里统一兜底为 0，避免整单 INSERT 回滚（保存必然失败）。
+                normalizeSkuPrice(sku);
                 skuMapper.insert(sku);
             });
         }
@@ -191,6 +196,8 @@ public class ProductService {
                 Sku sku = skuMap.get(it.getId());
                 sku.setUpdateBy(SecurityUtils.getUserId());
                 sku.setUpdateTime(LocalDateTime.now());
+                // D10：更新时同样兜底空价格（updateById 为全字段覆盖，空值会写成 NULL 触发非空约束）
+                normalizeSkuPrice(it);
                 sku.setPrice(it.getPrice());
                 sku.setSpData(it.getSpData());
                 sku.setPic(it.getPic());
@@ -206,6 +213,7 @@ public class ProductService {
             addList.forEach(sku -> {
                 sku.setProductId(product.getId());
                 sku.setCreateTime(LocalDateTime.now());
+                normalizeSkuPrice(sku);
                 skuMapper.insert(sku);
             });
         }
@@ -216,6 +224,27 @@ public class ProductService {
             skuMapper.deleteBatchIds(deleteIds);
         }
         return 1;
+    }
+
+    /**
+     * SKU 价格兜底（D10）。
+     *
+     * <p>{@code pms_sku.price} 是 NOT NULL 且无默认值。产品介绍（productType=2）无支付，
+     * 管理端对该类型不校验价格，新增/编辑时价格可能为空；
+     * MyBatis-Plus 会跳过 null 字段，INSERT 时数据库直接报
+     * 「Field 'price' doesn't have a default value」→ 整个事务回滚 → 保存必然失败。
+     *
+     * <p>这里统一把空价格兜底为 0（产品介绍语义上就是「无价」），不依赖改表。
+     *
+     * @param sku SKU
+     */
+    private void normalizeSkuPrice(Sku sku) {
+        if (sku == null) {
+            return;
+        }
+        if (sku.getPrice() == null) {
+            sku.setPrice(BigDecimal.ZERO);
+        }
     }
 
     /**

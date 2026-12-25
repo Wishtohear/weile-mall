@@ -322,7 +322,10 @@ export default {
           it.id = sku.id
         }else{
           it.outSkuId = null;
-          it.price = null;
+          // D10：pms_sku.price 是 NOT NULL 且无默认值。产品介绍（productType=2）无支付，
+          // 页面不校验价格，但新建的 SKU 行若留空会让整单 INSERT 回滚（保存必然失败）。
+          // 这里给产品介绍的 SKU 行默认 0（语义上就是「无价」），商品仍保持留空由表单校验拦。
+          it.price = this.form.productType === 2 ? 0 : null;
           it.pic = null;
           it.stock = null;
           it.id = null
@@ -361,7 +364,10 @@ export default {
     /** 加载商品参数 */
     loadParams(productId) {
       listProductParam(productId).then(res => {
-        this.paramList = res || []
+        // D03：响应拦截器（utils/request.js:108）返回的是 AjaxResult 信封
+        // {code,msg,data}，不是数组。直接赋值会把信封当参数行，
+        // 保存时被当成参数行提交 → 后端报「参数startDate不能为空」/ 误报保存失败。
+        this.paramList = Array.isArray(res) ? res : (res && Array.isArray(res.data) ? res.data : []);
       }).catch(() => {
         this.paramList = []
       })
@@ -380,7 +386,8 @@ export default {
     },
     /** 保存商品参数（仅编辑已有商品时可用） */
     saveParams(productId) {
-      const valid = this.paramList.filter(it => it.paramName && it.paramName.trim() !== '')
+      const rows = Array.isArray(this.paramList) ? this.paramList : [];
+      const valid = rows.filter(it => it && it.paramName && it.paramName.trim() !== '')
       return saveProductParam(productId, valid)
     },
     /** 提交按钮 */
@@ -403,6 +410,14 @@ export default {
             if (prices.length) {
               this.form.price = Math.min.apply(Math, prices)
             }
+          }
+          // D10：pms_sku.price 为 NOT NULL。产品介绍允许不填价，
+          // 这里统一把空的 SKU 价格补 0，避免后端 INSERT 报「Field 'price' doesn't have a default value」整单回滚。
+          if (this.form.productType === 2 && this.form.skuList && this.form.skuList.length) {
+            this.form.skuList = this.form.skuList.map(it => ({
+              ...it,
+              price: (it.price === null || it.price === undefined || it.price === '') ? 0 : it.price,
+            }))
           }
           if (this.form.id != null) {
             updatePmsProduct(this.form).then(response => {
