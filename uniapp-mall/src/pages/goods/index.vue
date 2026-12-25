@@ -34,8 +34,9 @@
         <!-- 2. 价格 + 标题卡 -->
         <view class="detail-card detail-price-card">
           <!-- 双价行。D06：产品介绍（productType=2，无支付）没有销售价，
-               这里不再渲染「优惠后 ¥0.00」，改为明确的「暂无销售价」提示。 -->
-          <view class="price-row" v-if="hasPrice">
+               这里不再渲染「优惠后 ¥0.00」，改为明确的「暂无销售价」提示；
+               普通商城商品照常显示价格（0 元也照实显示）。 -->
+          <view class="price-row" v-if="showPriceRow">
             <view class="price-after">
               <text class="price-label">优惠后：</text>
               <text class="price-symbol">¥</text>
@@ -204,11 +205,19 @@
     () => product.value.detailMobileHtml || product.value.detailHtml || '',
   );
   const isMallProduct = computed(() => Number(product.value.productType) === 1);
-  /** D06：是否有销售价（产品介绍无支付 → 无价，不渲染 ¥0.00） */
-  const hasPrice = computed(() => {
+  /** 是否有销售价（值非空） */
+  const hasPriceValue = computed(() => {
     const p = product.value.price;
-    return p !== null && p !== undefined && p !== '' && Number(p) > 0;
+    return p !== null && p !== undefined && p !== '';
   });
+  /** 是否产品介绍（productType=2，无支付） */
+  const isProductIntro = computed(() => Number(product.value.productType) === 2);
+  /**
+   * 是否渲染价格行：
+   * - 普通商城商品（productType=1）：照常显示价格（0 元也照实显示）；
+   * - 产品介绍（productType=2，无支付）：没有销售价时不显示价格行，改显「暂无销售价」（D06）。
+   */
+  const showPriceRow = computed(() => !isProductIntro.value || hasPriceValue.value);
   /** 「优惠前」价：只要后台填了就展示（参考图 S10 两价并列） */
   const hasOriginalPrice = computed(() => {
     const p = product.value.priceOriginal;
@@ -616,8 +625,12 @@
     }
   }
 
-  /* 无主图时（产品图素材缺失）浮动按钮改为深色描边，保证白底上依然清晰可见 */
+  /* 无主图时（产品图素材缺失）浮动按钮改为深色描边，并下移到页面下方空白区，
+     避免压住标题行右端（无图时顶部就是标题/价格，浮层会盖住文字） */
   .float-tools--light {
+    top: auto;
+    bottom: 140rpx;
+
     .float-btn {
       border-color: rgba(0, 0, 0, 0.18);
       color: var(--ui-TC);
