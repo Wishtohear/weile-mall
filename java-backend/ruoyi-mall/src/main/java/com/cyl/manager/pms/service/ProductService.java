@@ -19,6 +19,7 @@ import com.cyl.manager.pms.mapper.ProductParamMapper;
 import com.cyl.manager.pms.mapper.SkuMapper;
 import com.cyl.manager.pms.domain.vo.ProductVO;
 import com.github.pagehelper.PageHelper;
+import com.ruoyi.common.exception.ServiceException;
 import com.ruoyi.common.utils.SecurityUtils;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -146,6 +147,11 @@ public class ProductService {
             product.setSeriesId(resolveSeriesId(product.getCategoryId()));
         }
         List<Sku> skuList = productVO.getSkuList();
+        // D10：可售商品（productType=1）的 SKU 价格是必填。
+        // 前端表单会拦（AddProduct.vue 的 required 规则），但直连接口会带着空价进来，
+        // 这里给出明确的校验错误，而不是让数据库报
+        // 「Field 'price' doesn't have a default value」这种 500。
+        validateSkuPrice(skuList, product.getProductType());
         productMapper.insert(product);
         if(skuList!=null){
             skuList.forEach(sku -> {
@@ -180,6 +186,8 @@ public class ProductService {
         Product product = convert.vo2do(productVO);
         // D10：SKU 价格兜底只对产品介绍生效，取提交的商品类型（未提交时回退库里的类型）
         Integer productType = product.getProductType() != null ? product.getProductType() : dbProduct.getProductType();
+        // D10：同 insert，可售商品空价格给出明确校验错误
+        validateSkuPrice(skuListInput, productType);
         if (product.getSeriesId() == null) {
             product.setSeriesId(resolveSeriesId(product.getCategoryId()));
         }
@@ -226,6 +234,31 @@ public class ProductService {
             skuMapper.deleteBatchIds(deleteIds);
         }
         return 1;
+    }
+
+    /**
+     * SKU 价格校验（D10）。
+     *
+     * <p>{@code pms_sku.price} 是 NOT NULL 且无默认值：
+     * <ul>
+     *   <li>产品介绍（productType=2）无支付，管理端允许价格留空 → 落库前兜底为 0
+     *       （见 {@link #normalizeSkuPrice(Sku, Integer)}）；</li>
+     *   <li>可售商品（productType=1）价格必填 → 这里直接抛明确的校验错误，
+     *       避免直连接口时数据库抛「Field 'price' doesn't have a default value」这种 500。</li>
+     * </ul>
+     *
+     * @param skuList     SKU 列表
+     * @param productType 商品类型：1=商城商品，2=产品介绍
+     */
+    private void validateSkuPrice(List<Sku> skuList, Integer productType) {
+        if (CollectionUtil.isEmpty(skuList) || Integer.valueOf(2).equals(productType)) {
+            // 产品介绍（无支付）或没有 SKU 行：不需要校验
+            return;
+        }
+        boolean hasEmptyPrice = skuList.stream().anyMatch(it -> it == null || it.getPrice() == null);
+        if (hasEmptyPrice) {
+            throw new ServiceException("商品规格的销售价格不能为空，请填写销售价格后再保存");
+        }
     }
 
     /**
