@@ -1,6 +1,6 @@
 <template>
   <view>
-    <s-layout :onShareAppMessage="shareInfo" title="产品详情" :bgStyle="{ color: '#ffffff' }">
+    <s-layout :onShareAppMessage="shareInfo" title="商品详情" :bgStyle="{ color: '#ffffff' }">
       <!-- 骨架屏 -->
       <view v-if="state.skeletonLoading" class="detail-skeleton">
         <view class="sk-block sk-swiper"></view>
@@ -33,8 +33,9 @@
 
         <!-- 2. 价格 + 标题卡 -->
         <view class="detail-card detail-price-card">
-          <!-- 双价行 -->
-          <view class="price-row">
+          <!-- 双价行。D06：产品介绍（productType=2，无支付）没有销售价，
+               这里不再渲染「优惠后 ¥0.00」，改为明确的「暂无销售价」提示。 -->
+          <view class="price-row" v-if="hasPrice">
             <view class="price-after">
               <text class="price-label">优惠后：</text>
               <text class="price-symbol">¥</text>
@@ -42,7 +43,7 @@
               <text class="price-unit">{{ unitText }}</text>
             </view>
             <view
-              v-if="product.priceOriginal && Number(product.priceOriginal) > 0"
+              v-if="hasOriginalPrice"
               class="price-before"
             >
               <text class="price-label">优惠前：</text>
@@ -51,6 +52,7 @@
               <text class="price-unit">{{ unitText }}</text>
             </view>
           </view>
+          <view v-else class="price-none">产品介绍 · 暂无销售价</view>
 
           <!-- 标题行：型号 + 卖点 -->
           <view class="title-row">
@@ -96,22 +98,20 @@
           </view>
         </view>
 
-        <!-- 6. 右侧浮动按钮组（预约 / 客服 / 电话 / 更多，参考 S11） -->
-        <view class="float-tools">
-          <view class="float-btn wl-tap" @tap="goAppointment">
-            <text class="cicon-order-o"></text>
+        <!-- 6. 右侧浮动按钮组（预约 / 客服 / 电话 / 更多，参考 S11）
+             参考图为「透明白描边直接压在产品图右侧」；无产品图时改用深色描边，
+             保证按钮在白底上依然可见（不出现看不见的死按钮）。 -->
+        <view class="float-tools" :class="{ 'float-tools--light': !hasCoverImage }">
+          <view class="float-btn float-btn--text wl-tap" @tap="goAppointment">
             <text class="float-text">预约</text>
           </view>
           <view class="float-btn wl-tap" @tap="onService">
-            <text class="cicon-service"></text>
-            <text class="float-text">客服</text>
+            <text class="cicon-chat-bubble"></text>
           </view>
           <view class="float-btn wl-tap" @tap="onPhone">
             <text class="cicon-phone"></text>
-            <text class="float-text">电话</text>
           </view>
-          <view class="float-btn wl-tap" @tap="state.showMore = true">
-            <text class="cicon-more"></text>
+          <view class="float-btn float-btn--text wl-tap" @tap="state.showMore = true">
             <text class="float-text">更多</text>
           </view>
         </view>
@@ -204,6 +204,18 @@
     () => product.value.detailMobileHtml || product.value.detailHtml || '',
   );
   const isMallProduct = computed(() => Number(product.value.productType) === 1);
+  /** D06：是否有销售价（产品介绍无支付 → 无价，不渲染 ¥0.00） */
+  const hasPrice = computed(() => {
+    const p = product.value.price;
+    return p !== null && p !== undefined && p !== '' && Number(p) > 0;
+  });
+  /** 「优惠前」价：只要后台填了就展示（参考图 S10 两价并列） */
+  const hasOriginalPrice = computed(() => {
+    const p = product.value.priceOriginal;
+    return p !== null && p !== undefined && p !== '';
+  });
+  /** 有无主图（决定浮动按钮用压图样式还是白底描边样式） */
+  const hasCoverImage = computed(() => state.goodsSwiper.length > 0);
   const unitText = computed(() => {
     const u = product.value.unit || '';
     return u ? `元 / ${u}` : '';
@@ -417,6 +429,13 @@
     flex-wrap: wrap;
   }
 
+  /* D06：产品介绍（无支付、无销售价）时的提示 */
+  .price-none {
+    font-size: 26rpx;
+    color: var(--ui-TC-3);
+    line-height: 40rpx;
+  }
+
   .price-after {
     color: $color-accent-price;
     display: flex;
@@ -485,8 +504,8 @@
   }
 
   .title-sell {
-    width: 100%;
-    margin-top: 8rpx;
+    /* 参考图 S10：型号 + 名称 + 卖点同一行，不强制换行 */
+    margin-left: 12rpx;
     font-size: 26rpx;
     color: var(--ui-TC-2);
     line-height: 38rpx;
@@ -553,11 +572,11 @@
     overflow: hidden;
   }
 
-  /* 右侧浮动按钮组 */
+  /* 右侧浮动按钮组（参考 S11：透明白描边，直接压在产品图右侧） */
   .float-tools {
     position: fixed;
-    right: 24rpx;
-    bottom: 200rpx;
+    right: 16rpx;
+    top: 160rpx;
     z-index: 90;
     display: flex;
     flex-direction: column;
@@ -565,17 +584,17 @@
   }
 
   .float-btn {
-    width: 88rpx;
-    height: 88rpx;
+    width: 80rpx;
+    height: 80rpx;
     margin-bottom: 20rpx;
     border-radius: 50%;
-    border: 1rpx solid var(--ui-Border-card);
-    background-color: rgba(255, 255, 255, 0.95);
+    border: 1rpx solid rgba(255, 255, 255, 0.9);
+    background-color: transparent;
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    color: var(--ui-TC-1);
+    color: #ffffff;
 
     > text:first-child {
       font-size: 36rpx;
@@ -583,8 +602,25 @@
     }
 
     .float-text {
-      font-size: 18rpx;
-      line-height: 24rpx;
+      font-size: 22rpx;
+      line-height: 28rpx;
+    }
+  }
+
+  /* 参考图：预约 / 更多 为「圈内文字」 */
+  .float-btn--text {
+    .float-text {
+      font-size: 24rpx;
+      line-height: 30rpx;
+      font-weight: 500;
+    }
+  }
+
+  /* 无主图时（产品图素材缺失）浮动按钮改为深色描边，保证白底上依然清晰可见 */
+  .float-tools--light {
+    .float-btn {
+      border-color: rgba(0, 0, 0, 0.18);
+      color: var(--ui-TC);
     }
   }
 

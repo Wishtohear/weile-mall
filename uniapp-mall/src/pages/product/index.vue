@@ -1,7 +1,8 @@
 <template>
   <s-layout
-    title="产品中心"
+    :title="brandTitle"
     tabbar="/pages/product/index"
+    :showHeaderButton="false"
     :bgStyle="{ color: '#ffffff' }"
   >
     <view class="product-page">
@@ -25,10 +26,11 @@
         </view>
       </scroll-view>
 
-      <!-- 2. 搜索条 + 视图切换 -->
+      <!-- 2. 搜索条 + 视图切换
+           参考图 S08/S09：输入框内无前置图标（仅右侧分隔线 + 放大镜）；
+           视图切换为 2×2 轮廓四宫格 + 列表线条（D12：cicon-list 未定义 → 0×0 死按钮） -->
       <view class="search-bar-wrap">
         <view class="search-bar">
-          <text class="cicon-search search-icon"></text>
           <input
             class="search-input"
             v-model="state.keyword"
@@ -48,14 +50,18 @@
             :class="{ active: state.viewMode === 'grid' }"
             @tap="state.viewMode = 'grid'"
           >
-            <text class="cicon-grid"></text>
+            <text class="cicon-grid-o"></text>
           </view>
           <view
             class="toggle-btn wl-tap"
             :class="{ active: state.viewMode === 'list' }"
             @tap="state.viewMode = 'list'"
           >
-            <text class="cicon-list"></text>
+            <view class="icon-list">
+              <view class="icon-list-bar"></view>
+              <view class="icon-list-bar"></view>
+              <view class="icon-list-bar"></view>
+            </view>
           </view>
         </view>
       </view>
@@ -191,6 +197,12 @@
 
   // 列表使用 productType=2（产品介绍）优先
   const PRODUCT_TYPE = 2;
+
+  // 顶栏标题：参考 S08/S09 为「品牌名 + 微信胶囊」，不显示多余的首页/菜单按钮
+  const brandTitle = computed(() => {
+    const info = sheep.$store('app').info || {};
+    return info.name || '产品中心';
+  });
 
   const seriesBanner = computed(() => {
     if (state.activeSeries === null) return '';
@@ -387,12 +399,6 @@
     border-radius: $round-pill;
     background-color: #f5f5f5;
 
-    .search-icon {
-      font-size: 32rpx;
-      color: var(--ui-TC-3);
-      margin-right: 12rpx;
-    }
-
     .search-input {
       flex: 1;
       font-size: 28rpx;
@@ -429,6 +435,21 @@
       &.active {
         color: var(--ui-TC);
       }
+    }
+
+    /* 列表视图图标（D12）：图标字体没有 cicon-list 字形（0×0 不可见），
+       这里用三条横线画出来，形态与参考图 S09 的列表图标一致 */
+    .icon-list {
+      width: 32rpx;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    .icon-list-bar {
+      height: 4rpx;
+      border-radius: 2rpx;
+      background-color: currentColor;
     }
   }
 

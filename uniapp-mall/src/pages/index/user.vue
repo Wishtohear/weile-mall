@@ -45,29 +45,37 @@
         </view>
       </view>
 
-      <!-- 4. 菜单列表 -->
+      <!-- 4. 菜单列表（参考 S12：每行独立成一张白卡，卡与卡之间留灰底间隙） -->
       <view class="menu-card wl-card">
         <view class="menu-row wl-tap" @tap="go('/pages/user/qrcode/index')">
           <text class="menu-icon cicon-scan"></text>
           <text class="menu-text">我的二维码</text>
           <text class="menu-arrow cicon-forward"></text>
         </view>
+      </view>
+      <view class="menu-card wl-card">
         <view class="menu-row wl-tap" @tap="go('/pages/coupon/list')">
           <text class="menu-icon cicon-ticket-o"></text>
           <text class="menu-text">我的优惠券</text>
           <text class="menu-arrow cicon-forward"></text>
         </view>
+      </view>
+      <view class="menu-card wl-card">
         <view class="menu-row wl-tap" @tap="goApply(1)">
           <text class="menu-icon cicon-building-o"></text>
           <text class="menu-text">企业会员申请</text>
           <text class="menu-arrow cicon-forward"></text>
         </view>
+      </view>
+      <view class="menu-card wl-card">
         <view class="menu-row wl-tap" @tap="goApply(2)">
           <text class="menu-icon cicon-store-2-o"></text>
           <text class="menu-text">门店会员申请</text>
           <text class="menu-arrow cicon-forward"></text>
         </view>
-        <!-- 「联系我们 ｜ 成为代理」同一行左右两列 -->
+      </view>
+      <!-- 「联系我们 ｜ 成为代理」同一行左右两列 -->
+      <view class="menu-card wl-card">
         <view class="menu-row menu-row-split">
           <view class="split-item wl-tap" @tap="onContact">
             <text class="menu-icon cicon-service-o"></text>
@@ -79,6 +87,8 @@
           </view>
           <text class="menu-arrow cicon-forward"></text>
         </view>
+      </view>
+      <view class="menu-card wl-card">
         <view class="menu-row wl-tap" @tap="go('/pages/user/favorite/index')">
           <text class="menu-icon cicon-favorite-o"></text>
           <text class="menu-text">我的收藏</text>
@@ -196,7 +206,13 @@
   }
 
   function onLogin() {
-    showAuthModal('wechatMiniLogin');
+    // D11：H5 端没有微信小程序专属的 getPhoneNumber 按钮，
+    // 固定弹 wechatMiniLogin 会让 H5 完全无法登录 → 按平台分流。
+    if (sheep.$platform.name === 'WechatMiniProgram') {
+      showAuthModal('wechatMiniLogin');
+      return;
+    }
+    showAuthModal('smsLogin');
   }
 
   function go(path) {
@@ -315,7 +331,7 @@
   }
 
   .menu-card {
-    margin-bottom: 24rpx;
+    margin-bottom: 20rpx;
     padding: 0 24rpx;
   }
 

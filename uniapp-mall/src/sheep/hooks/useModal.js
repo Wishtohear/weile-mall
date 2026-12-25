@@ -9,6 +9,12 @@ import sheep from '@/sheep';
 
 // 打开授权弹框
 export function showAuthModal(type = 'smsLogin',centerType='bottom') {
+  // D11：wechatMiniLogin 里的登录按钮是微信小程序专属的 getPhoneNumber，
+  // 在 H5 端点击没有任何反应（非小程序端根本没有可用登录入口），
+  // 这里按平台自动降级到短信验证码登录。
+  if (type === 'wechatMiniLogin' && sheep.$platform.name !== 'WechatMiniProgram') {
+    type = 'smsLogin';
+  }
   console.log(centerType)
   const modal = $store('modal');
   if (modal.auth !== '') {

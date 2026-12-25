@@ -54,7 +54,9 @@
   const agentInfo = computed(() => sheep.$store('user').agentInfo);
 
   const state = reactive({
-    showMoney: false,
+    // D07：默认显示金额。新分销商进页面看到的是「***」，语义不清（不知道是 0 元还是没数据）。
+    // 眼睛按钮仍然保留，可手动打码。
+    showMoney: true,
   });
 </script>
 
