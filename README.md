@@ -188,6 +188,18 @@ cp ruoyi-admin/src/main/resources/application-dev.yml.example \
 | `V28__vr_kujiale_link.sql` | `cms_vr_scene.kujiale_url` 列 | VR 演示厅兼容酷家乐 3D 链接 |
 | `V29__product_service_config.sql` | `sys_config.mall.productService` 默认配置 | 产品详情服务保障 |
 | `V30__poster_config.sql` | `sys_config.mall.poster` 默认配置 | 分享海报背景图可配置 |
+| `V31__appointment_promo_config.sql` | `sys_config.mall.appointmentPromo` 默认配置 | 预约页营销长图（此前库中无该 key，区块永不展示） |
+| `V32__home_menus_fourth_item.sql` | `sys_config.mall.homeMenus` 补第 4 格 | 首页宫格补齐 4 格（第 4 格 = VR演示厅） |
+| `V33__admin_missing_pages_menu.sql` | 会员点数维护 / 积分流水 两个菜单 | 补齐「有接口、无入口」的管理端页面 |
+| `V34__share_log_permission.sql` | 分享记录查询 / 导出 权限码 | 配合 `ShareLogController` |
+| `V35__share_log_page_menu.sql` | 分享记录页面菜单 + `system:oss:upload` 权限码 | 管理端分享记录页 |
+| `V36__vr_filter_space_style.sql` | VR 筛选维度「空间场景风格」 | 花色模式筛选维度补齐 |
+| `V37__case_all_tab_config.sql` | `sys_config.mall.caseAllTab` 默认 `'0'` | 案例「全部」tab 默认隐藏，运营改成 1 即可恢复 |
+| `V38__remove_framework_branding.sql` | `sys_user.nick_name` / `sys_dept.dept_name` / `sys_dept.leader` / `sys_notice.notice_title` 去框架名种子数据 | 全站去 ruoyi/若依 品牌；**仅改数据行、不动表结构；幂等；脚本头注有回滚 SQL** |
+| `V39__operlog_method_desensitize.sql` | 改写 `sys_oper_log.method` **2 行历史审计记录**，去掉包名、只留「类名.方法名()」 | 操作日志脱敏；**仅改数据行、不动表结构；幂等；脚本头注有回滚 SQL（脚本本身无法还原包名，需从备份恢复）** |
+
+> **当前迁移基线：V39**（`flyway_schema_history` 最高版本 39，共 39 条）。
+> V38 / V39 都只改数据行、不动表结构，且是幂等 `UPDATE`；两个脚本头部都写了回滚 SQL。
 
 ```bash
 # 2. 打包并启动（首次启动会自动执行全部迁移，约 1 分钟）
@@ -207,6 +219,17 @@ Started RuoYiApplication in ...
 ```
 
 第二次及以后启动会显示 `Schema is up to date. No migration necessary.`（幂等）。
+
+> **profile 说明**：启动**必须**带 `--spring.profiles.active=dev`，否则读不到 `application-dev.yml`
+> 里的 MySQL / Redis（**db 4**）连接信息而根本起不来。`application-dev.yml` **不入库**，
+> 需从 `application-dev.yml.example` 复制后按 [AGENTS.md](./AGENTS.md) §6.1 填写（见本节第 1 步）。
+>
+> **当前库已是 V39**，此时启动日志应为：
+> `Successfully validated 39 migrations` → `Current version of schema 'weile-mall': 39`
+> → `Schema 'weile-mall' is up to date. No migration necessary.`
+>
+> ⚠️ 迁移脚本**只增不改**：已提交过的 `V*.sql` 禁止修改（checksum 变了启动直接失败），
+> 改内容必须新增版本号；禁止 `flyway clean`。
 
 **新增表 / 改表一律新增迁移脚本**，不要手工改库、也不要改 `sql/数据和结构.sql`（那是基线）：
 
@@ -329,7 +352,7 @@ SHOPRO_STATIC_URL   = local
 - 文档基线（docs/00–13）与工程约定（AGENTS.md）
 - **阻塞项修复**：`application-dev.yml`、分享 spm 链路、分销 url 前缀、响应形态统一、权限注解补齐
 - **S1 存储抽象层**：`StorageService` + 阿里云/七牛双实现 + 视频上传接口（17 个单测通过）
-- **Flyway 自动迁移**：V1–V30，空库初始化与重复启动均实测幂等
+- **Flyway 自动迁移**：V1–V39，空库初始化与重复启动均实测幂等（当前 dev 库已到 V39，重复启动输出 `Schema is up to date`）
 - **S2 后端**：产品介绍/商品参数/分类树、视频案例域、预约申请、会员点数/收藏/申请、分销域（申请/佣金/提现）、首页聚合接口、`sys_config` 默认值
 - **S3 管理端**：分销 4 页、会员申请、预约申请改造、视频案例/系列 2 页、商品参数内嵌、企业名片 + 首页配置
 - **S4 小程序换皮 + 5 tab**：`graphite` 石墨黑主题、5 tab 配置（第 3 项 VR 纯文字）、3 个新 tab 骨架页、卡片描边替代阴影、`wl-*` 换皮工具类
@@ -354,7 +377,38 @@ SHOPRO_STATIC_URL   = local
 未开始/待验收：
 - 七牛真实凭证未配（D14），视频上传/播放未真实联调
 - VR 场景/材质/户型素材待运营在管理端上传
-- 小程序真机/开发者工具视觉验收、管理端页面浏览器实操验收
+- 小程序真机 / 开发者工具视觉验收（微信端登录、分享、横屏 VR）
+- 微信小程序 / 服务号凭证未提供 → 会员二维码（D08）等微信能力未验
+
+> 管理端页面浏览器实操验收已于 2026-12-26 第二轮完成，详见 [docs/22](docs/22-验收记录与外部边界.md)、
+> [docs/23](docs/23-缺陷修复与品牌清理记录.md)、[docs/24](docs/24-第二轮视觉差异修复记录.md)。
+
+### 上线前必须由用户提供的东西（阻塞项）
+
+这些不是代码能补的，必须由需求方提供后才能完成上线：
+
+| # | 需要的东西 | 缺它会怎样 | 改在哪 |
+|---|---|---|---|
+| 1 | 微信小程序 AppID + AppSecret、服务号 AppID + 密钥 | 微信登录 / 分享 / 会员二维码 / 微信支付与退款回调不可用 | `uniapp-mall/.env` 的 `SHOPRO_APPID`；后端微信支付与公众号配置 |
+| 2 | **备案域名 + 后端 HTTPS 域名** | **分享链接、邀请海报二维码、微信退款回调仍指向旧域名 `mall.ichengle.top`** —— 分享出去的链接会指到别人家；邀请海报会把旧域名印在用户看到的图上；退款回调地址不对会导致退款回调失败 | `uniapp-mall/.env`（`SHOPRO_BASE_URL` / `SHOPRO_DEV_BASE_URL` / `SHOPRO_FRONT_DOMAIN`）、管理端 `.env.development` / `.env.production` 的 `VUE_APP_BASE_API`、后端 `notifyUrl` 等微信配置 |
+| 3 | 七牛云 AK / SK | 视频案例上传、视频与封面走七牛存储不可用 | 后端对象存储配置（`StorageService` → `QiniuStorage`） |
+| 4 | 阿里云 OSS AK / SK | 存量图片上传 / 轮播图 / 商品主图不可用 | 后端 `AliyunOssStorage` 配置 |
+| 5 | 阿里云短信 AK / SK | 短信验证码与通知发不出去 | 后端短信配置 |
+| 6 | 商品图片与商品参数 | 商品 / 产品介绍 / 案例详情大量空位（第二轮复验里绝大多数视觉差异的根因就是缺素材与参数） | 管理端「商品管理 → 参数」与商品图片 |
+
+> 另注：小程序 appid 在仓库内有**两处不一致**（`.env` 的 `SHOPRO_APPID` 与 `src/manifest.json` 的
+> `mp-weixin.appid`），正式发布前需确认哪一个属于威勒并统一（见 §4.4）。
+
+### 本次合入与推送（2026-12-27）
+
+| 项 | 提交 | 内容 |
+|---|---|---|
+| 6 笔小修合入 | `00cc4db` | `git merge --no-ff feat/auto-20261226-9a1f80e1`（无冲突）：管理端首页去上游作者内容（讲解视频 / 发展历程 / 两枚演示二维码）、列表图标三横线间隙、商品列表 0 元显示 ¥0.00、详情浮动钮与主图、VR 独立场景加载页、文档 |
+| 假订单数据删除 | `92b0f4b` | 管理端首页删除 2018 年假订单演示数据；「订单统计」只读后端 `POST /dev/statistics/index/orderStatistics`，无真实订单时显示「暂无订单数据」空态 |
+| 推送 | `git push origin master` | 本地 master 推送到 `origin/master`。此前本地 master 领先 `origin/master` **52 笔且从未推送**（`origin/master` 停在 `78b1549`），本次为首次推送 |
+
+> 另有一个远端 `github`（`https://github.com/Wishtohear/weile-mall.git`），本次**未**推送；
+> 上线取代码请确认用哪个远端。
 
 ---
 
