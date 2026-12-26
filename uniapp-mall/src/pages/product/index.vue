@@ -438,16 +438,22 @@
     }
 
     /* 列表视图图标（D12）：图标字体没有 cicon-list 字形（0×0 不可见），
-       这里用三条横线画出来，形态与参考图 S09 的列表图标一致 */
+       这里用三条横线画出来，形态与参考图 S09 的列表图标一致。
+       S09 订正：三根横线之间要有明显间隙（原来没给容器高度，
+       space-between 无处可分，三根线连成一块 17×6 的深色条），
+       高度 20rpx = 3 根 4rpx 横线 + 2 个 4rpx 间隙。 */
     .icon-list {
       width: 32rpx;
+      height: 20rpx;
       display: flex;
       flex-direction: column;
       justify-content: space-between;
     }
 
     .icon-list-bar {
+      width: 100%;
       height: 4rpx;
+      flex-shrink: 0;
       border-radius: 2rpx;
       background-color: currentColor;
     }

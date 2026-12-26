@@ -267,10 +267,19 @@
     );
   });
 
-  function buildSwiper(p) {
+  /**
+   * 主图 / 视频轮播数据。
+   *
+   * 详情接口（GET /no-auth/product/detail/{id}）的商品字段在 res.product 下（pic / albumPics），
+   * 视频地址在顶层（videoUrlFull / videoCoverFull）。
+   * 原来直接用 res 读 res.pic → 永远取不到主图，
+   * 导致「主图 swiper 不渲染」+「浮动按钮退回无主图的深色描边变体（不压图）」。
+   */
+  function buildSwiper(res) {
     const list = [];
-    if (p.videoUrlFull) {
-      list.push({ src: p.videoUrlFull, type: 'video', poster: p.videoCoverFull || '' });
+    const p = (res && res.product) || {};
+    if (res && res.videoUrlFull) {
+      list.push({ src: res.videoUrlFull, type: 'video', poster: res.videoCoverFull || '' });
     }
     if (p.albumPics) {
       list.push(...formatGoodsSwiper(p.albumPics.split(',').filter((s) => s.trim())));
@@ -581,7 +590,10 @@
     overflow: hidden;
   }
 
-  /* 右侧浮动按钮组（参考 S11：透明白描边，直接压在产品图右侧） */
+  /* 右侧浮动按钮组（参考 S11：透明描边圆钮，直接压在产品图右侧）
+     S11 订正：参考图是「透明底 + 细白描边」的圆钮，图标/文字在圈内；
+     原来「预约 / 更多」也被 `> text:first-child` 的 36rpx 图标字号命中，
+     两字撑出圆外，视觉上变成实心白块，这里单独收窄圈内文字字号。 */
   .float-tools {
     position: fixed;
     right: 16rpx;
@@ -593,11 +605,12 @@
   }
 
   .float-btn {
-    width: 80rpx;
-    height: 80rpx;
+    box-sizing: border-box;
+    width: 76rpx;
+    height: 76rpx;
     margin-bottom: 20rpx;
     border-radius: 50%;
-    border: 1rpx solid rgba(255, 255, 255, 0.9);
+    border: 1rpx solid rgba(255, 255, 255, 0.92);
     background-color: transparent;
     display: flex;
     flex-direction: column;
@@ -616,8 +629,14 @@
     }
   }
 
-  /* 参考图：预约 / 更多 为「圈内文字」 */
+  /* 参考图：预约 / 更多 为「圈内文字」，字号不能跟图标一样大，否则溢出圆外 */
   .float-btn--text {
+    > text:first-child {
+      font-size: 24rpx;
+      line-height: 30rpx;
+      white-space: nowrap;
+    }
+
     .float-text {
       font-size: 24rpx;
       line-height: 30rpx;
