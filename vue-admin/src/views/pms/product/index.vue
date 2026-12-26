@@ -95,8 +95,10 @@
         </el-table-column>
         <el-table-column label="价格/排序" prop="price">
           <template slot-scope="{ row }">
-            <div v-if="row.price">价格：{{ row.price }}</div>
-            <div v-if="row.sort">排序：{{ row.sort }}</div>
+            <!-- 价格为 0（0 元商品）也要显示，v-if 不能用真值判断；price 为 null 是「产品介绍」的无价语义，仍不显示 -->
+            <div v-if="row.price !== null && row.price !== undefined">价格：{{ formatPrice(row.price) }}</div>
+            <!-- 排序同理，sort=0 是有效值 -->
+            <div v-if="row.sort !== null && row.sort !== undefined">排序：{{ row.sort }}</div>
           </template>
         </el-table-column>
         <el-table-column label="上架状态" prop="publishStatus">
@@ -196,6 +198,18 @@ export default {
     ...mapGetters(['userId']),
   },
   methods: {
+    /**
+     * 金额展示：0 元商品也必须显示（¥0.00），所以这里不做真值判断，只排除 null / undefined
+     * @param {number|string} price 价格
+     * @returns {string} 形如 ¥0.00 / ¥88.00
+     */
+    formatPrice(price) {
+      const n = Number(price);
+      if (price === null || price === undefined || price === '' || !isFinite(n)) {
+        return price;
+      }
+      return '¥' + n.toFixed(2);
+    },
     async confirmOk(success) {
       if (success) {
         const res = await isStarRepo('zccbbg', 'weile-mall', this.userId, 'https://mall.ichengle.top/pms/product', '威勒商城', 'https://mall.ichengle.top')
