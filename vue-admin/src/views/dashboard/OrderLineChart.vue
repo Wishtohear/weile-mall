@@ -15,8 +15,11 @@
         </el-col>
       </el-row>
     </div>
-    <div :style="{minHeight:height,minWidth:width}">
+    <div class="chart-wrap" :style="{minHeight:height,minWidth:width}">
       <div ref="chart" class="chart" :style="{height:height,width:width}"/>
+      <div v-if="!loading && empty" class="chart-empty">
+        <el-empty :image-size="90" description="暂无订单数据"/>
+      </div>
     </div>
   </el-card>
 </template>
@@ -47,36 +50,22 @@ export default {
   },
   data() {
     return {
-      pickerOptions: {
-        shortcuts: [{
-          text: '最近一周',
-          onClick(picker) {
-            const end = new Date();
-            let start = new Date();
-            start.setFullYear(2018);
-            start.setMonth(10);
-            start.setDate(1);
-            end.setTime(start.getTime() + 3600 * 1000 * 24 * 7);
-            picker.$emit('pick', [start, end]);
-          }
-        }, {
-          text: '最近一月',
-          onClick(picker) {
-            const end = new Date();
-            let start = new Date();
-            start.setFullYear(2018);
-            start.setMonth(10);
-            start.setDate(1);
-            end.setTime(start.getTime() + 3600 * 1000 * 24 * 30);
-            picker.$emit('pick', [start, end]);
-          }
-        }]
-      },
-      orderCountDate: '',
       params: {
         type: 2
       },
       chartData: {},
+      loading: false,
+    }
+  },
+  computed: {
+    // 图表数据全部来自后端 /dev/statistics/index/orderStatistics。
+    // 后端没有真实订单时每日计数与金额均为 0，这里显示空态，不画假曲线。
+    empty() {
+      const {dateList = [], orderCount = [], orderAmount = []} = this.chartData || {}
+      if (!dateList.length) {
+        return true
+      }
+      return !orderCount.some(v => Number(v) > 0) && !orderAmount.some(v => Number(v) > 0)
     }
   },
   mounted() {
@@ -96,6 +85,9 @@ export default {
   },
   methods: {
     initChart() {
+      if (!this.$refs.chart) {
+        return
+      }
       this.chart = echarts.init(this.$refs.chart, 'macarons')
       this.setOptions(this.chartData)
     },
@@ -207,21 +199,26 @@ export default {
           ]
       })
     },
-    handleDateChange() {
-      this.getData();
-    },
     orderStat(){
+      this.loading = true
       orderStatistics(this.params).then(res => {
-        const orderAmount = res.map(it => {
+        // 数据来自后端真实订单统计；后端无订单时每日计数与金额均为 0
+        const list = Array.isArray(res) ? res : []
+        const orderAmount = list.map(it => {
           return it.orderAmount
         })
-        const orderCount = res.map(it => {
+        const orderCount = list.map(it => {
           return it.orderCount
         })
-        const dateList = res.map(it => {
-          return it.date.substr(5)
+        const dateList = list.map(it => {
+          return (it.date || '').substr(5)
         })
         this.chartData = {dateList, orderAmount, orderCount}
+        this.loading = false
+        this.initChart()
+      }).catch(() => {
+        this.chartData = {dateList: [], orderAmount: [], orderCount: []}
+        this.loading = false
         this.initChart()
       })
     }
@@ -230,5 +227,19 @@ export default {
 }
 </script>
 <style scoped lang="scss">
+.chart-wrap {
+  position: relative;
+}
 
+.chart-empty {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
 </style>
