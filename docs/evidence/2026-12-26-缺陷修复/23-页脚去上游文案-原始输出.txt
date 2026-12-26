@@ -1,0 +1,58 @@
+=== 生成时间: 2026-12-26 14:05:03 +08:00
+=== 事项: 用户 2026-12-26 13:49 / 13:53 定 —— 管理端页脚去掉上游版权与引流文案，版权行用「佛山威勒」
+
+--- [1] 改动的 3 个文件（改前 -> 改后）---
+  vue-admin/src/views/login.vue:83
+    改前: <span>Copyright © 2017-2023 ichengle.top 技术支持：关注“程序员诚哥”微信公众号，回复：支持</span>
+    改后: <span>Copyright © 佛山威勒</span>
+  vue-admin/src/views/register.vue:64
+    改前: <span>Copyright © 2017-2023 ichengle.top 技术支持：关注“程序员诚哥”微信公众号，回复：支持</span>
+    改后: <span>Copyright © 佛山威勒</span>
+  vue-admin/src/layout/index.vue:15（每个内页底部的 #footer-global）
+    改前: <p class="bolder-font large-tip">技术支持：关注“程序员诚哥”微信公众号，回复：支持</p>
+    改后: <p class="bolder-font large-tip">Copyright © 佛山威勒</p>
+  （保留各页原有样式与元素位置，只替换文字；未新建年份或其它文字）
+
+--- [2] 管理端构建产物 dist 搜页脚文案（151 个 js/css/html）---
+  [Copyright © 佛山威勒] 命中 3 处（app.3270b694.js, chunk-16c53eb1.2eee17c7.js, chunk-ec934c26.96e46379.js）
+  [2017-2023 ichengle.top] 命中 0 处
+  [程序员诚哥] 命中 0 处
+
+--- [3] 逐页实际渲染（内置 Browser 真实点击 + 读 DOM）---
+  登录页 /login      .el-login-footer    innerText = 「Copyright © 佛山威勒」  innerHTML = <span>Copyright © 佛山威勒</span>  页面含上游文案: False
+  注册页 /register    .el-register-footer innerText = 「Copyright © 佛山威勒」  页面含上游文案: False
+  内页（真实 UI 登录后逐页读 #footer-global 的 innerText 与可见性）:
+    /index              首页        footerText=「Copyright © 佛山威勒」 visible=True 页面含上游文案=False
+    /pms/product        商品管理    footerText=「Copyright © 佛山威勒」 visible=True 页面含上游文案=False
+    /member/member      会员管理    footerText=「Copyright © 佛山威勒」 visible=True 页面含上游文案=False
+    /order/order        订单管理    footerText=「Copyright © 佛山威勒」 visible=True 页面含上游文案=False
+    /system/log/operlog 操作日志    footerText=「Copyright © 佛山威勒」 visible=True 页面含上游文案=False
+    /system/user        用户管理    footerText=「Copyright © 佛山威勒」 visible=True 页面含上游文案=False
+    /404                错误页      无 layout 页脚（404 独立页）      页面含上游文案=False
+  截图: 21-admin-login-footer.png（登录页）、22-admin-inner-footer.png（商品管理内页，页脚 top=675 bottom=720 可见）
+
+--- [4] 全站搜 ichengle / 程序员诚哥 / 诚哥 / 2017-2023 ---
+  [4.1] vue-admin 源码（排除 node_modules / dist）:
+    F:\weile-mall\.worktrees\feat-auto-20261226-9a1f80e1\vue-admin\README.md : 1 处
+    F:\weile-mall\.worktrees\feat-auto-20261226-9a1f80e1\vue-admin\src\views\oms\order\index.vue : 2 处
+    F:\weile-mall\.worktrees\feat-auto-20261226-9a1f80e1\vue-admin\src\views\pms\product\index.vue : 2 处
+    F:\weile-mall\.worktrees\feat-auto-20261226-9a1f80e1\vue-admin\src\views\ums\member\index.vue : 2 处
+  [4.2] uniapp-mall/src:
+    F:\weile-mall\.worktrees\feat-auto-20261226-9a1f80e1\uniapp-mall\src\mixins\share.js : 1 处
+    F:\weile-mall\.worktrees\feat-auto-20261226-9a1f80e1\uniapp-mall\src\sheep\components\s-share-modal\canvas-poster\poster\invite.js : 1 处
+    F:\weile-mall\.worktrees\feat-auto-20261226-9a1f80e1\uniapp-mall\src\sheep\store\app.js : 1 处
+  [4.3] java-backend 源码与配置（排除 target）:
+    F:\weile-mall\.worktrees\feat-auto-20261226-9a1f80e1\java-backend\ruoyi-mall\src\main\java\com\cyl\manager\oms\service\AftersaleService.java : 1 处
+  [4.4] dev 库：sys_config / sys_notice（title+content）/ ums_member 的显示值 —— 命中 0 条
+  [4.5] 已导出的 4 个 xlsx（服务端 C:/ruoyi/uploadPath/download/）—— 每个 0 处
+  [4.6] 小程序 H5 实跑：首页与「我的」页 innerText、document.title、tabBar 文案均不含上游文案
+
+--- [5] 判定与不在本次范围的剩余命中 ---
+  界面上（用户能看到文字）的上游品牌/引流文案：已全部清除，0 处。
+  以下命中是「链接/地址」或「文档」，不是界面文字，按用户指示只列出、未改：
+    a) vue-admin/src/views/{ums/member,pms/product,oms/order}/index.vue：star 插件的 mall.ichengle.top 链接（用户 2026-12-26 13:49 明确不在本次范围）
+    b) uniapp-mall/src/mixins/share.js:14 分享链接 link = https://mall.ichengle.top/uni/
+    c) uniapp-mall/src/sheep/store/app.js:109 分享落地地址 linkAddress = https://mall.ichengle.top/uni/#/
+    d) uniapp-mall/src/sheep/components/s-share-modal/canvas-poster/poster/invite.js:117 邀请海报二维码兜底值 = https://mall.ichengle.top
+    e) java-backend/.../oms/service/AftersaleService.java:352 微信退款回调通知地址 = https://mall.ichengle.top/api/no-auth/wechat/weChatRefundNotify（服务端配置，非界面文字；域名不对会导致退款回调失败）
+    f) vue-admin/README.md:37 管理后台演示地址 http://mall.ichengle.top（文档）
