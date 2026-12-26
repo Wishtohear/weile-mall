@@ -1,0 +1,67 @@
+ATEST 测试数据清理与复核（真实 dev 库 + Redis db4 + 真实接口）
+测试数据统一标记：ATEST-（pms_product.out_product_id / cms_vr_scene.title / 名称与摘要均带 ATEST）
+
+================================================================
+【写入】2026-12-26 15:37（SqlRunner 逐条执行输出）
+================================================================
+### DELETE FROM pms_sku WHERE product_id IN (SELECT id FROM pms_product WHERE out_product_id LIKE 'ATEST-%');  updated=0
+### DELETE FROM pms_product WHERE out_product_id LIKE 'ATEST-%');  updated=0
+### DELETE FROM cms_vr_scene WHERE title LIKE 'ATEST-%');  updated=0
+### INSERT INTO pms_product ... VALUES (1,'ATEST-P-000','ATEST-零元商品',...)  updated=1
+### INSERT INTO pms_product ... VALUES (1,'ATEST-P-001','ATEST-带图商品','...','http://127.0.0.1:8099/atest-product.jpg',1,0,88.00,99.00,...)  updated=1
+### INSERT INTO pms_sku ... SELECT id,'ATEST-P-000-SKU',0.00,...  updated=1
+### INSERT INTO pms_sku ... SELECT id,'ATEST-P-001-SKU',88.00,...  updated=1
+### INSERT INTO cms_vr_scene (mode,title,cover,image_url,...) VALUES (2,'ATEST-VR场景','http://127.0.0.1:8099/atest-scene.jpg','http://127.0.0.1:8099/atest-scene.jpg','现代轻奢','100平米','暖灰',1,1,1,NOW(3));  updated=1
+--- 写入后核对 ---
+id	out_product_id	name	price	sort	publish_status	pic
+9908	ATEST-P-000	ATEST-零元商品	0.00	0	1	<NULL>
+9909	ATEST-P-001	ATEST-带图商品	88.00	0	1	http://127.0.0.1:8099/atest-product.jpg
+rows=2
+id	title	publish_status	mode	image_url	style_tags
+9901	ATEST-VR场景	1	2	http://127.0.0.1:8099/atest-scene.jpg	现代轻奢
+rows=1
+（另：为验证「无场景图用占位」补了 1 条 id=9902 ATEST-VR场景-无图，image_url/cover 均为 NULL）
+
+================================================================
+【清理】2026-12-26 15:59
+================================================================
+### DELETE FROM pms_sku WHERE product_id IN (SELECT id FROM pms_product WHERE out_product_id LIKE 'ATEST-%')  updated=2
+### DELETE FROM pms_product WHERE out_product_id LIKE 'ATEST-%')  updated=2
+### DELETE FROM cms_vr_scene WHERE title LIKE 'ATEST-%')  updated=2
+--- 清理后库内计数 ---
+SELECT COUNT(*) AS product_cnt FROM pms_product    -> product_cnt 0   rows=1
+SELECT COUNT(*) AS sku_cnt FROM pms_sku            -> sku_cnt 3     rows=1
+SELECT COUNT(*) AS vr_scene_cnt FROM cms_vr_scene  -> vr_scene_cnt 0 rows=1
+SELECT COUNT(*) AS atest_any FROM pms_product WHERE name LIKE 'ATEST%' OR out_product_id LIKE 'ATEST%' OR summary LIKE 'ATEST%'  -> atest_any 0  rows=1
+说明：pms_sku 剩余 3 行不是本轮产生，是 2026-12-15 上一轮验收遗留的孤儿行（product_id 9003/9004/9005，
+      对应商品早已删除），本轮未改动、不归本轮清理范围：
+id	product_id	out_sku_id	price	create_time
+399	9003	<NULL>	100.00	2026-12-15 00:02:20.243
+400	9004	<NULL>	100.00	2026-12-15 20:06:31.314
+401	9005	<NULL>	100.00	2026-12-15 20:06:58.788
+SELECT COUNT(*) AS orphan_sku FROM pms_sku s LEFT JOIN pms_product p ON s.product_id=p.id WHERE p.id IS NULL  -> orphan_sku 3  rows=1
+
+--- Redis db4 清理 ---
+本轮登录产生的 admin token：JWT payload {"login_user_key":"d866b05e-f793-4f5f-8f29-81fbbcf33c24"}
+DEL login_tokens:d866b05e-f793-4f5f-8f29-81fbbcf33c24   -> OK
+DEL login_tokens:a32f6be4-e191-4933-8d94-078565368ace   -> OK   （上一轮验收遗留的失效 token）
+复核 KEYS login_tokens:*  -> （空）
+复核 KEYS *  共 101 个 key，全部为 sys_config:* / sys_dict:* / login_member_tokens:* / ADDRESS_LIST_KEY_，
+     无商品/VR 列表缓存 key（商城列表接口不落 Redis 缓存）
+
+================================================================
+【清理后用真实接口复核】2026-12-26 15:59~16:00
+================================================================
+POST http://localhost:8080/no-auth/product/list?page=0&size=20
+{"content":[],"pageable":{...},"totalPages":0,"totalElements":0,...,"empty":true}
+GET  http://localhost:8080/no-auth/vr/scene/9901
+status=200  body=(空，即 null)
+POST http://localhost:8080/no-auth/vr/scene/page?page=0&size=20   body={"mode":2}
+{"content":[],"pageable":{...},"totalPages":0,"totalElements":0,...,"empty":true}
+POST http://localhost:8080/pms/product/list?page=0&size=20   （管理端，重新真实登录 admin/admin123 + Redis 真验证码）
+{"content":[],"pageable":{...},"totalPages":0,"totalElements":0,...,"empty":true}
+复核后再次 DEL login_tokens:f0231b32-d3d6-40de-b702-ac4a6935b0a3  -> OK；KEYS login_tokens:* -> （空）
+
+=== 结论 ===
+ATEST 测试数据（商品 2、SKU 2、VR 场景 2）在真实 dev 库中残留 0；Redis 本轮登录 token 残留 0；
+真实接口（免登录与管理端各一条）复核均返回空列表。

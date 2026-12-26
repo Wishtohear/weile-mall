@@ -1,0 +1,54 @@
+改 4 · 小程序商品详情「右侧浮动按钮」 —— 改前/改后浏览器实测读数
+采集方式：内置 Browser → run_script → page.evaluate（iframe 内 getBoundingClientRect / getComputedStyle）
+页面：http://127.0.0.1:3101/?r=%23/pages/goods/index%3Fid%3D9909（ATEST-P-001，带主图）
+
+================================================================
+【改前】时间 2026-12-26 15:45（小程序源码为改动前版本）
+================================================================
+--- 读数（原始 JSON 输出）---
+{
+  "btns": [
+    {"bg":"rgba(0, 0, 0, 0)","border":"rgba(0, 0, 0, 0.18)","borderW":"1px","cls":"float-btn float-btn--text wl-tap","h":43.59375,"text":{"fs":"18.72px","h":20.796875,"w":37.421875},"w":43.59375,"x":338.09375,"y":411.265625},
+    {"bg":"rgba(0, 0, 0, 0)","border":"rgba(0, 0, 0, 0.18)","borderW":"1px","cls":"float-btn wl-tap","h":43.59375,"text":null,"w":43.59375,"x":338.09375,"y":465.25},
+    {"bg":"rgba(0, 0, 0, 0)","border":"rgba(0, 0, 0, 0.18)","borderW":"1px","cls":"float-btn wl-tap","h":43.59375,"text":null,"w":43.59375,"x":338.09375,"y":519.234375},
+    {"bg":"rgba(0, 0, 0, 0)","border":"rgba(0, 0, 0, 0.18)","borderW":"1px","cls":"float-btn float-btn--text wl-tap","h":43.59375,"text":{"fs":"18.72px","h":20.796875,"w":37.421875},"w":43.59375,"x":338.09375,"y":573.21875}
+  ],
+  "floatTools":{"cls":"float-tools float-tools--light","h":215.9375,"w":43.59375,"x":338.09375,"y":411.265625},
+  "hasCover": false
+}
+--- 由读数得出的问题 ---
+1) float-tools 带 --light 变体（hasCover=false）=> 按钮走「无主图」样式：描边 rgba(0,0,0,0.18)、整体下移到页面底部（y=411~627），不是「压图」
+2) 圆钮实际 43.59375 px（= 80rpx 内容 + 2px 描边，未设 box-sizing）
+3) 圈内文字 18.72px（36rpx）宽 37.421875 px，而圆钮内径只有 43.59375 px，文字几乎撑满并溢出圆外
+4) hasCover=false 的根因：详情接口返回的商品字段在 res.product 下，原代码 buildSwiper(res) 读 res.pic 永远取不到主图
+   -> 真实接口响应（GET /no-auth/product/detail/9909）开头：
+   {"product":{...,"pic":"http://127.0.0.1:8099/atest-product.jpg",...},"skus":[...],"brand":null,"params":[],
+    "service":[...],"videoUrlFull":"","videoCoverFull":""}
+   -> 顶层没有 pic 字段
+截图：05-miniapp-goods-detail-float-BEFORE.png
+裁剪：crop-02-floatbtn-BEFORE.png
+
+================================================================
+【改后】时间 2026-12-26 15:47（改动已生效，dev server 热编译）
+================================================================
+--- 读数（原始 JSON 输出）---
+{
+  "btns": [
+    {"bg":"rgba(0, 0, 0, 0)","border":"rgba(255, 255, 255, 0.92)","borderW":"1px","cls":"float-btn float-btn--text wl-tap","h":39.515625,"text":{"fs":"12.48px","h":15.59375,"w":24.96875},"w":39.515625,"x":342.171875,"y":83.1875},
+    {"bg":"rgba(0, 0, 0, 0)","border":"rgba(255, 255, 255, 0.92)","borderW":"1px","cls":"float-btn wl-tap","h":39.515625,"text":null,"w":39.515625,"x":342.171875,"y":133.09375},
+    {"bg":"rgba(0, 0, 0, 0)","border":"rgba(255, 255, 255, 0.92)","borderW":"1px","cls":"float-btn wl-tap","h":39.515625,"text":null,"w":39.515625,"x":342.171875,"y":183},
+    {"bg":"rgba(0, 0, 0, 0)","border":"rgba(255, 255, 255, 0.92)","borderW":"1px","cls":"float-btn float-btn--text wl-tap","h":39.515625,"text":{"fs":"12.48px","h":15.59375,"w":24.96875},"w":39.515625,"x":342.171875,"y":232.90625}
+  ],
+  "floatTools":{"cls":"float-tools","h":199.625,"w":39.515625,"x":342.171875,"y":83.1875},
+  "swiper":{"h":390,"w":390,"x":0,"y":44},
+  "swiperImgSrc":"http://127.0.0.1:8099/atest-product.jpg",
+  "hasSwiper": true
+}
+--- 由读数得出的结论 ---
+1) float-tools 不再带 --light 变体 => 走「压图」样式；按钮 y=83.19~272.4，主图 swiper 占 y=44~434，按钮压在主图右侧
+2) 描边 rgba(255,255,255,0.92) 1px、背景 rgba(0,0,0,0)（透明）=> 透明描边圆钮
+3) 圆钮 39.515625 px（= 76rpx，box-sizing: border-box 含描边）
+4) 圈内文字 12.48px（24rpx）宽 24.96875 px < 圆钮 39.515625 px => 完整落在圆内
+5) hasSwiper=true、swiperImgSrc 指向真实主图 => 主图 swiper 恢复渲染
+截图：07-miniapp-goods-detail-float-AFTER.png
+裁剪：crop-02-floatbtn-AFTER.png

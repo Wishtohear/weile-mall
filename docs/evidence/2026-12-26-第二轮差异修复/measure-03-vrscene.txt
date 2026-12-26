@@ -1,0 +1,76 @@
+改 5 · 小程序 VR「独立场景加载页」 —— 改前/改后浏览器实测读数
+采集方式：内置 Browser → run_script → page.evaluate（iframe 内 DOM 读数）
+页面：http://127.0.0.1:3101/?r=%23/pages/vr/scene%3Fid%3D9901（ATEST-VR场景）
+
+================================================================
+【改前】时间 2026-12-26 15:46（小程序源码为改动前版本）
+================================================================
+--- 读数（原始 JSON 输出）---
+{
+  "bg":{"bg":"rgba(0, 0, 0, 0)","color":"rgb(26, 26, 26)","h":700,"text":"","w":390,"x":0,"y":44},
+  "body":{"bg":"rgba(0, 0, 0, 0)","color":"rgb(26, 26, 26)","h":618.09375,"text":"ATEST-VR场景\n现代轻奢 · 100平米 · 暖灰\n返回 VR 演示厅","w":390,"x":0,"y":44},
+  "hasBgImg":true,
+  "hasBody":true,
+  "hasLoading":false,
+  "loading":null,
+  "name":{"bg":"rgba(0, 0, 0, 0)","color":"rgb(255, 255, 255)","h":21,"text":"ATEST-VR场景","w":115.65625,"x":137.171875,"y":476.609375},
+  "page":{"bg":"rgb(14, 14, 14)","color":"rgb(26, 26, 26)","h":700,"text":"ATEST-VR场景\n现代轻奢 · 100平米 · 暖灰\n返回 VR 演示厅","w":390,"x":0,"y":44},
+  "placeholder":null
+}
+--- 由读数得出的问题 ---
+1) 加载完的页面是「内流卡片布局」：.vr-scene-body 高 618.09 px、场景图按 aspectFit 居中（上下留黑），
+   不是参考 S07 的「全屏场景图 + 加载文案」形态
+2) hasLoading=false：API 一返回就结束加载态，页面只在极短时间内闪一下「努力加载中...」，
+   没有可稳定停留的「场景加载页」形态；且没有进度条
+3) 没有占位底图（placeholder=null）
+截图：06-miniapp-vr-scene-BEFORE.png
+
+================================================================
+【改后·加载态】时间 2026-12-26 15:52
+（ATEST 图片服务给场景图加了 25s 延迟，模拟大场景图慢加载；加载态因此可稳定停留并截图）
+--- 读数（原始 JSON 输出）---
+{
+  "bg":{"anim":"none 0s","bg":"rgba(0, 0, 0, 0)","color":"rgb(26, 26, 26)","h":656,"w":390,"x":0,"y":44},
+  "bgSrc":null,
+  "hasBody":false,
+  "hasLoading":true,
+  "progress":{"anim":"none 0s","bg":"rgba(255, 255, 255, 0.25)","color":"rgb(26, 26, 26)","h":3.109375,"w":218.390625,"x":85.796875,"y":552.578125},
+  "progressBar":{"anim":"vr-scene-progress-69fc2333 1.2s","bg":"rgb(14, 14, 14)","color":"rgb(26, 26, 26)","h":3.109375,"w":87.34375,"x":138.815185546875,"y":552.578125},
+  "text":"努力加载中 ...",
+  "textRect":{"anim":"none 0s","bg":"rgba(0, 0, 0, 0)","color":"rgb(255, 255, 255)","h":22.875,"w":109.515625,"x":140.234375,"y":515.15625}
+}
+--- 结论 ---
+1) hasLoading=true、hasBody=false => 处于独立的「场景加载页」形态
+2) 文案「努力加载中 ...」109.515625 x 22.875 px、白色、位于 (140.23, 515.16)
+3) 进度条：轨道 218.390625 x 3.109375 px（rgba(255,255,255,0.25)）+ 动画条 87.34375 x 3.109375 px
+   （rgb(14,14,14)，动画名 vr-scene-progress-... 1.2s 循环）=> 参考 S07 的进度条形态
+4) 底图占满内容区 390 x 656 px（y=44~700）
+截图：10-miniapp-vr-scene-loading-AFTER.png
+
+================================================================
+【改后·加载完成态】时间 2026-12-26 15:53
+--- 读数（原始 JSON 输出）---
+{
+  "innerBgImage":"url(\"http://127.0.0.1:8099/atest-scene.jpg\")",
+  "innerRect":{"h":656,"w":390,"x":0,"y":44},
+  "img":{"complete":true,"h":656,"nh":1400,"nw":900,"rect":{"h":656,"w":390,"y":44},"src":"http://127.0.0.1:8099/atest-scene.jpg"},
+  "outerHTML":"<uni-image class=\"vr-scene-bg\"><div style=\"background-image: url(&quot;http://127.0.0.1:8099/atest-scene.jpg&quot;); background-position: center center; background-size: cover;\"></div><span></span><img src=\"...\" draggable=\"false\"></uni-image>"
+}
+--- 结论：场景图整屏铺满（390 x 656，background-size: cover），加载完成后信息面板浮在图下方
+截图：09-miniapp-vr-scene-loaded-AFTER.png
+
+================================================================
+【改后·无场景图占位】时间 2026-12-26 15:53（场景 id=9902，image_url/cover 均为 NULL）
+--- 页面可见文本 ---
+「ATEST-VR场景-无图」/「场景图暂未配置」/「无图占位 · 0平米 · 无」/「返回 VR 演示厅」
+截图：11-miniapp-vr-scene-placeholder-AFTER.png
+
+================================================================
+【真实点击链路】2026-12-26 15:56~15:57（不靠 URL 直达，走真实点击）
+1) 底部 tab「VR」真实点击（坐标 195,668，页面上「VR演示厅」文本）→ VR 演示厅页加载（花色选样模式）
+2) 顶部模式页签「空间场景」真实点击（坐标 198.10,28.57）→ 切到空间场景，计数 1/2，主画布显示场景图
+3) 主画布场景图真实点击（坐标 100,480）→ 路由变为 #/pages/vr/scene?id=9901
+--- 读数（原始 JSON 输出）---
+{"hash":"#/pages/vr/scene?id=9901","hasBody":true,"hasLoading":false,"hasPlaceholder":false,
+ "title":"ATEST-VR场景","pageText":"ATEST-VR场景 ATEST-VR场景 现代轻奢 · 100平米 · 暖灰 返回 VR 演示厅"}
+截图：14-miniapp-vr-scene-by-click-AFTER.png
